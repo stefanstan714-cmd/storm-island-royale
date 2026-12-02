@@ -5,7 +5,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const {createGame,PCOLS}=require('./game.js');
 const PORT=+process.env.PORT||3000;
 const PAGE=path.join(__dirname,'public','index.html');
-const MAX_PLAYERS=16,MODES=['solo','duos','squads'],TSZ={solo:1,duos:2,squads:4},PUBLIC_SIZE=24,COUNTDOWN=20;
+const MAX_PLAYERS=16,MODES=['solo','duos','squads'],TSZ={solo:1,duos:2,squads:4},PUBLIC_SIZE=40,COUNTDOWN=20;
 
 function lanIps(){if(process.env.RENDER||process.env.HIDE_IPS)return[];const out=[];for(const list of Object.values(os.networkInterfaces()))for(const a of list||[])if((a.family==='IPv4'||a.family===4)&&!a.internal)out.push(a.address);return out}
 
@@ -57,7 +57,7 @@ setInterval(()=>{for(const c of clients.values())c.msgs=0},1000);
 const clients=new Map(),rooms=new Map();
 const clean=(s,n)=>String(s==null?'':s).replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,n);
 function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c;do{c='';for(let i=0;i<4;i++)c+=A[Math.random()*A.length|0]}while(rooms.has(c));return c}
-function newRoom(host,mode,pub){const r={code:newCode(),host,public:pub,mode,members:[],teams:new Map(),bots:pub?0:12,diff:1,state:'lobby',game:null,inGame:new Set(),cd:0};rooms.set(r.code,r);return r}
+function newRoom(host,mode,pub){const r={code:newCode(),host,public:pub,mode,members:[],teams:new Map(),bots:pub?0:24,diff:1,state:'lobby',game:null,inGame:new Set(),cd:0};rooms.set(r.code,r);return r}
 function teamCounts(r){const n=new Map();for(const id of r.members){const t=r.teams.get(id);n.set(t,(n.get(t)||0)+1)}return n}
 function autoTeam(r,id){const ts=TSZ[r.mode],n=teamCounts(r);for(let t=0;t<16;t++)if((n.get(t)||0)<ts){r.teams.set(id,t);return}}
 function reteam(r){r.teams=new Map();for(const id of r.members)autoTeam(r,id)}
@@ -103,7 +103,7 @@ function onMsg(c,m){
   case'create':{if(r)leave(c);const nr=newRoom(c.id,MODES.includes(m.mode)?m.mode:'solo',false);join(c,nr);break}
   case'join':{const t=rooms.get(clean(m.code,4).toUpperCase());if(!t)return c.send({t:'err',msg:'No party with that code'});if(t!==r)join(c,t);break}
   case'leave':leave(c);c.send({t:'left'});c.send(roomsList());break;
-  case'set':if(isHost&&r.state==='lobby'){if(m.bots!=null)r.bots=Math.max(0,Math.min(40,m.bots|0));if(m.diff!=null)r.diff=Math.max(0,Math.min(2,m.diff|0));if(MODES.includes(m.mode)&&m.mode!==r.mode){r.mode=m.mode;reteam(r)}sendRoom(r)}break;
+  case'set':if(isHost&&r.state==='lobby'){if(m.bots!=null)r.bots=Math.max(0,Math.min(60,m.bots|0));if(m.diff!=null)r.diff=Math.max(0,Math.min(2,m.diff|0));if(MODES.includes(m.mode)&&m.mode!==r.mode){r.mode=m.mode;reteam(r)}sendRoom(r)}break;
   case'team':if(r&&r.state==='lobby'&&TSZ[r.mode]>1){const t=m.v|0,n=teamCounts(r);if(t>=0&&t<16&&(n.get(t)||0)<TSZ[r.mode]){r.teams.set(c.id,t);sendRoom(r)}}break;
   case'start':if(isHost&&r.state==='lobby'){if(r.members.length+r.bots<2)return c.send({t:'err',msg:'Add at least one bot or friend'});if(new Set(r.members.map(id=>r.teams.get(id))).size<2&&r.bots===0&&TSZ[r.mode]>1)return c.send({t:'err',msg:'Everyone is on one team — add bots or split up'});startGame(r)}break;
   case'lobby':if(isHost&&r.state==='ended')backToLobby(r);break;

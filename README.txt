@@ -43,11 +43,18 @@ like http://192.168.1.23:3000. If Windows asks about the firewall, click "Allow"
 
 
 CONTROLS
-  WASD move · Shift sprint · mouse aim · click shoot
-  Z wall · X floor · C ramp · V box (10 mats per piece)
-  E interact (chests, doors, supply drops, vending machines, swap weapons)
-  F axe (get mats) · G grenade · R reload · 1 2 3 or mouse wheel switch weapon
+  Space: jump out of the Drop Blimp, then steer your glider
+  WASD move · Shift sprint · mouse aim · click shoot · right-click aim down sights
+  1-5 hotbar slots · F axe (hit trees, rocks and cars for wood, stone and metal) · mouse wheel scrolls
+  Q build mode · Z wall · X floor · C ramp · V box — a blue ghost shows where it goes, click to place, hold to build fast
+  In build mode: right-click switches material, R turns the ramp
+  E interact (chests, ammo boxes, doors, supply drops, vending machines, pick up / swap)
+  G grenade · R reload · M full map
   Phones: left thumb moves, right thumb aims and shoots, buttons for the rest.
+
+THE ISLAND
+  Five lands: Old Town in the middle, Clover Fields, Sunscorch Dunes, Frostpeak (slippery ice
+  lakes) and Mirewood (muddy water slows you down).
 
 In Duos and Squads you can't hurt your teammates. Teammates have a green ring,
 and their health shows at the bottom left. A team wins when it is the last one left.
