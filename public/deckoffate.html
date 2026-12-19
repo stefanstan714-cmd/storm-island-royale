@@ -1,0 +1,264 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Deck of Fate · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#120e18;color:#f3eef7;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+body{background:radial-gradient(circle at 50% 0%,#2e2238,#0f0b14 72%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:4;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(18,12,24,.78);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#wrap{position:absolute;inset:48px 0 0;display:flex;flex-direction:column;padding:6px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
+#board{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:0}
+.foe{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.unit{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 12px;text-align:center;min-width:120px;position:relative}
+.unit.hit{animation:sh .22s}
+@keyframes sh{0%,100%{transform:translateX(0)}30%{transform:translateX(-7px)}70%{transform:translateX(7px)}}
+.unit .nm{font-weight:900;font-size:13px}
+.unit .hp{font:900 20px 'Lilita One',Nunito,sans-serif;color:#ff8080}
+.unit .blk{position:absolute;top:-8px;right:-8px;background:#6fa8ff;color:#06152e;border-radius:9px;padding:2px 7px;font:900 12px Nunito,sans-serif}
+.unit .int{font-size:12px;opacity:.85;margin-top:3px;font-weight:800}
+.bar{height:7px;border-radius:9px;background:rgba(0,0,0,.45);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff5566,#ff8a5b)}
+#you{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#hand{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;min-height:128px}
+.card{width:96px;min-height:124px;border-radius:12px;padding:8px 7px;cursor:pointer;background:linear-gradient(180deg,#3a2f52,#241c36);border:2px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:3px;transition:transform .1s}
+.card:hover{transform:translateY(-6px);border-color:#ffd23f}
+.card.dis{opacity:.4;cursor:not-allowed;transform:none}
+.card .cost{position:absolute;margin:-16px 0 0 -14px;background:#ffd23f;color:#2a1c00;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font:900 13px Nunito,sans-serif}
+.card .t{font-weight:900;font-size:12px;margin-top:4px}
+.card .d{font-size:11px;opacity:.82;line-height:1.25}
+.card.atk{background:linear-gradient(180deg,#5a2f34,#331b20)}
+.card.def{background:linear-gradient(180deg,#2c3f5e,#1a2538)}
+.card.pow{background:linear-gradient(180deg,#4a2f5e,#2a1a38)}
+#act{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+#act button{border:0;border-radius:11px;padding:10px 18px;font:900 14px Nunito,sans-serif;cursor:pointer;background:linear-gradient(180deg,#ffc24d,#f08a1f);color:#2e1a00;box-shadow:0 5px 0 #9c5500}
+#act .en{background:rgba(255,255,255,.08);border-radius:11px;padding:8px 14px;font-weight:900;font-size:13px}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,8,16,.9);overflow:auto}
+#ov.hide{display:none}
+.panel{width:min(520px,95vw);background:rgba(26,18,34,.97);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:20px;text-align:center}
+.panel h1{margin:0 0 6px;font-size:clamp(26px,7vw,42px);font-weight:900;background:linear-gradient(180deg,#fff,#c9a6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.panel button{margin-top:12px;border:0;border-radius:12px;padding:12px 26px;font:900 16px Nunito,sans-serif;background:linear-gradient(180deg,#c9a6ff,#7a4fd6);color:#1a0e33;cursor:pointer;box-shadow:0 7px 0 #472a85}
+.panel button.alt{background:linear-gradient(180deg,#6f8dff,#4255d8);color:#fff;box-shadow:0 7px 0 #2a3480;margin-left:6px}
+.pick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.pick .card{cursor:pointer}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">Floor <b id="fl">1</b>/15</div><div class="pill">❤ <b id="hp">60</b></div><div class="pill">🂠 <b id="dk">0</b></div><div class="sp"></div><div class="pill">Score <b id="sc">0</b></div></div>
+<div id="wrap">
+ <div id="board"><div class="foe" id="foes"></div><div id="you"></div></div>
+ <div id="act"></div>
+ <div id="hand"></div>
+</div>
+<div id="ov"><div class="panel" id="menu">
+<h1>DECK OF FATE</h1>
+<p>Fifteen floors. Win a fight, take one of three new cards, and hope the deck you end up with can carry you.</p>
+<p style="font-size:13px;opacity:.72">Enemies show exactly what they're about to do, so each turn is a puzzle: block the big hit, eat the small one, spend the rest on damage.</p>
+<button id="go">Begin the climb</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>v<a?a:v>b?b:v;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const CARDS=[
+ {id:'strike',n:'Strike',c:1,k:'atk',d:'Deal 6 damage.',f:g=>dmg(g,6)},
+ {id:'block',n:'Guard',c:1,k:'def',d:'Gain 5 block.',f:g=>g.blk+=5},
+ {id:'jab',n:'Jab',c:0,k:'atk',d:'Deal 3 damage.',f:g=>dmg(g,3)},
+ {id:'heavy',n:'Heavy Blow',c:2,k:'atk',d:'Deal 14 damage.',f:g=>dmg(g,14)},
+ {id:'cleave',n:'Cleave',c:1,k:'atk',d:'Deal 5 to every enemy.',f:g=>{for(const e of foes)if(e.hp>0)hit(e,5)}},
+ {id:'bulwark',n:'Bulwark',c:2,k:'def',d:'Gain 12 block.',f:g=>g.blk+=12},
+ {id:'riposte',n:'Riposte',c:1,k:'def',d:'Gain 4 block and deal 4.',f:g=>{g.blk+=4;dmg(g,4)}},
+ {id:'flurry',n:'Flurry',c:1,k:'atk',d:'Deal 3 damage three times.',f:g=>{for(let i=0;i<3;i++)dmg(g,3)}},
+ {id:'focus',n:'Focus',c:1,k:'pow',d:'+2 strength this fight.',f:g=>{str+=2;note('+2 strength')}},
+ {id:'brace',n:'Brace',c:0,k:'def',d:'Gain 3 block.',f:g=>g.blk+=3},
+ {id:'drain',n:'Siphon',c:2,k:'atk',d:'Deal 8 and heal 5.',f:g=>{dmg(g,8);heal(5)}},
+ {id:'adrenaline',n:'Adrenaline',c:0,k:'pow',d:'Draw 2 cards.',f:g=>draw(2)},
+ {id:'rage',n:'Rage',c:2,k:'pow',d:'+4 strength, lose 3 health.',f:g=>{str+=4;hp-=3;note('+4 strength');ui()}},
+ {id:'poison',n:'Venom',c:1,k:'atk',d:'Apply 5 poison.',f:g=>{const t=target();if(t){t.poi=(t.poi||0)+5;note('poisoned')}}},
+ {id:'shieldbash',n:'Shield Bash',c:1,k:'atk',d:'Deal damage equal to your block.',f:g=>dmg(g,g.blk)},
+ {id:'mend',n:'Mend',c:1,k:'pow',d:'Heal 8.',f:g=>heal(8)},
+];
+const START=['strike','strike','strike','strike','jab','block','block','block','brace','mend'];
+const FOES=[
+ {n:'Crypt Rat',hp:[14,20],acts:[['atk',6],['atk',4],['def',5]]},
+ {n:'Bone Pile',hp:[20,28],acts:[['atk',8],['def',6],['atk',5]]},
+ {n:'Grave Moth',hp:[16,22],acts:[['atk',4],['atk',4],['buff',2]]},
+ {n:'Tomb Guard',hp:[30,40],acts:[['atk',11],['def',9],['atk',7]]},
+ {n:'Wraith',hp:[24,34],acts:[['atk',9],['drain',6],['atk',6]]},
+];
+const BOSSES=[
+ {n:'The Warden',hp:[90,90],acts:[['atk',14],['def',12],['atk',9],['buff',3]]},
+ {n:'Hollow King',hp:[150,150],acts:[['atk',18],['atk',12],['buff',4],['def',16]]},
+ {n:'Fate Itself',hp:[230,230],acts:[['atk',24],['atk',16],['buff',5],['drain',12]]},
+];
+let deck=[],hand=[],disc=[],hp=60,maxHp=60,en=0,maxEn=3,blk=0,str=0,floor=1,foes=[],st='menu',score=0,turn='you',busy=false;
+function note(t){const d=document.createElement('div');d.textContent=t;
+ d.style.cssText='position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:5;font:900 20px Nunito,sans-serif;color:#ffd23f;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.6);transition:opacity .9s,transform .9s';
+ document.body.appendChild(d);
+ requestAnimationFrame(()=>{d.style.opacity=0;d.style.transform='translateX(-50%) translateY(-34px)'});
+ setTimeout(()=>d.remove(),1000)}
+const byId=id=>CARDS.find(c=>c.id===id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newRun(){
+ deck=START.slice();hp=60;maxHp=60;floor=1;score=0;
+ startFloor()}
+function startFloor(){
+ const boss=floor%5===0;
+ const n=boss?1:(floor<3?1:(Math.random()<.45?2:1));
+ foes=[];
+ for(let i=0;i<n;i++){
+  const t=boss?BOSSES[Math.min(2,Math.floor(floor/5)-1)]:pick(FOES);
+  const h=Math.round(R(t.hp[0],t.hp[1])*(1+floor*.07));
+  foes.push({n:t.n,hp:h,max:h,acts:t.acts,blk:0,str:0,poi:0,i:0,boss})}
+ disc=[];hand=[];str=0;blk=0;
+ deck=shuffle(deck.slice());
+ newTurn();st='fight';ui()}
+function newTurn(){
+ turn='you';en=maxEn;blk=0;
+ for(const f of foes)if(f.hp>0)f.intent=f.acts[f.i++%f.acts.length];
+ draw(5);ui()}
+function draw(n){
+ for(let i=0;i<n;i++){
+  if(!deck.length){deck=shuffle(disc);disc=[]}
+  if(!deck.length)break;
+  hand.push(deck.pop())}
+ if(hand.length>10)hand=hand.slice(0,10);
+ ui()}
+function target(){return foes.find(f=>f.hp>0)}
+function hit(f,n){
+ if(!f||f.hp<=0)return;
+ let d=n;
+ if(f.blk>0){const a=Math.min(f.blk,d);f.blk-=a;d-=a}
+ f.hp-=d;f.flash=1;
+ if(f.hp<=0){f.hp=0;score+=120}}
+function dmg(g,n){const t=target();if(t)hit(t,n+str)}
+function heal(n){hp=Math.min(maxHp,hp+n);ui()}
+function play(i){
+ if(st!=='fight'||turn!=='you'||busy)return;
+ const c=byId(hand[i]);
+ if(!c||c.c>en)return;
+ en-=c.c;
+ const g={get blk(){return blk},set blk(v){blk=v}};
+ c.f(g);
+ disc.push(hand[i]);hand.splice(i,1);
+ ui();
+ if(foes.every(f=>f.hp<=0))setTimeout(winFight,420)}
+function endTurn(){
+ if(turn!=='you'||busy)return;
+ busy=true;turn='foe';
+ for(const c of hand)disc.push(c);
+ hand=[];ui();
+ let i=0;
+ const stepFoe=()=>{
+  while(i<foes.length&&foes[i].hp<=0)i++;
+  if(i>=foes.length){
+   for(const f of foes){
+    if(f.hp>0&&f.poi>0){hit(f,f.poi);f.poi--}}
+   if(foes.every(f=>f.hp<=0)){busy=false;return winFight()}
+   busy=false;newTurn();return}
+  const f=foes[i++];
+  const [k,v]=f.intent||['atk',5];
+  if(k==='atk'){
+   let d=v+f.str;
+   if(blk>0){const a=Math.min(blk,d);blk-=a;d-=a}
+   hp-=d;if(d>0)note('-'+d);
+  }else if(k==='def')f.blk+=v;
+  else if(k==='buff'){f.str+=v;note(f.n+' grows stronger')}
+  else if(k==='drain'){
+   let d=v;if(blk>0){const a=Math.min(blk,d);blk-=a;d-=a}
+   hp-=d;f.hp=Math.min(f.max,f.hp+v)}
+  ui();
+  if(hp<=0){hp=0;ui();st='dead';busy=false;return setTimeout(dead,500)}
+  setTimeout(stepFoe,420)};
+ setTimeout(stepFoe,320)}
+function winFight(){
+ if(st!=='fight')return;
+ st='reward';score+=200+floor*60;
+ const opts=[];
+ const pool=CARDS.filter(c=>c.id!=='jab');
+ while(opts.length<3){const c=pick(pool);if(!opts.includes(c))opts.push(c)}
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="panel"><h1>FLOOR '+floor+' CLEAR</h1>'+
+  '<p>Take one card for your deck.</p><div class="pick" id="pk"></div>'+
+  '<button id="skip" class="alt">Skip and heal 8</button></div>';
+ const pk=$('pk');
+ opts.forEach(c=>{
+  const d=document.createElement('div');d.className='card '+c.k;
+  d.innerHTML='<div class="cost">'+c.c+'</div><div class="t">'+c.n+'</div><div class="d">'+c.d+'</div>';
+  d.onclick=()=>{deck.push(c.id);next()};pk.appendChild(d)});
+ $('skip').onclick=()=>{heal(8);next()}}
+function next(){
+ $('ov').classList.add('hide');
+ floor++;
+ if(floor>15)return finish();
+ startFloor()}
+function ui(){
+ $('fl').textContent=floor;$('hp').textContent=hp;$('dk').textContent=deck.length;$('sc').textContent=score.toLocaleString();
+ const fe=$('foes');fe.textContent='';
+ for(const f of foes){
+  if(f.hp<=0)continue;
+  const d=document.createElement('div');d.className='unit'+(f.flash?' hit':'');f.flash=0;
+  const [k,v]=f.intent||['atk',0];
+  const ic={atk:'⚔ '+(v+f.str),def:'🛡 '+v,buff:'⬆ +'+v,drain:'🩸 '+v}[k]||'';
+  d.innerHTML=(f.blk>0?'<div class="blk">🛡 '+f.blk+'</div>':'')+
+   '<div class="nm">'+f.n+(f.boss?' 👑':'')+'</div><div class="hp">'+f.hp+'<span style="font-size:12px;opacity:.6">/'+f.max+'</span></div>'+
+   '<div class="bar"><i style="width:'+(f.hp/f.max*100)+'%"></i></div>'+
+   '<div class="int">'+ic+(f.poi?' · ☠'+f.poi:'')+(f.str?' · +'+f.str:'')+'</div>';
+  fe.appendChild(d)}
+ $('you').innerHTML='<div class="unit" style="min-width:150px">'+(blk>0?'<div class="blk">🛡 '+blk+'</div>':'')+
+  '<div class="nm">You'+(str?' · +'+str+' str':'')+'</div><div class="hp" style="color:#6ee07a">'+hp+'<span style="font-size:12px;opacity:.6">/'+maxHp+'</span></div>'+
+  '<div class="bar"><i style="width:'+(hp/maxHp*100)+'%;background:linear-gradient(90deg,#6ee07a,#2aa84f)"></i></div></div>';
+ const ac=$('act');ac.textContent='';
+ const e=document.createElement('div');e.className='en';e.textContent='⚡ '+en+'/'+maxEn;ac.appendChild(e);
+ const b=document.createElement('button');b.textContent='End turn';b.onclick=endTurn;
+ b.disabled=turn!=='you';ac.appendChild(b);
+ const p=document.createElement('div');p.className='en';p.textContent='🂠 '+deck.length+' · 🗑 '+disc.length;ac.appendChild(p);
+ const h=$('hand');h.textContent='';
+ hand.forEach((id,i)=>{
+  const c=byId(id);if(!c)return;
+  const d=document.createElement('div');d.className='card '+c.k+(c.c>en||turn!=='you'?' dis':'');
+  d.innerHTML='<div class="cost">'+c.c+'</div><div class="t">'+c.n+'</div><div class="d">'+c.d+'</div>';
+  d.onclick=()=>play(i);h.appendChild(d)})}
+function dead(){
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="panel"><h1>THE RUN ENDS</h1>'+
+  '<p>You fell on floor <b style="color:#fff">'+floor+'</b> of 15.</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p>'+
+  '<p id="saveT" style="min-height:1.3em"></p>'+
+  '<button id="again">New run</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=()=>{$('ov').classList.add('hide');newRun()};
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score);try{dispatchEvent(new CustomEvent('p2d:break',{detail:'deck-end'}))}catch(e){}}
+function finish(){
+ st='won';score+=5000;
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="panel"><h1>FATE BEATEN</h1>'+
+  '<p>All fifteen floors, deck intact.</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p>'+
+  '<p id="saveT" style="min-height:1.3em"></p>'+
+  '<button id="again">New run</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=()=>{$('ov').classList.add('hide');newRun()};
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score)}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'deckoffate',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'deckoffate'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=()=>{$('ov').classList.add('hide');newRun()};
+addEventListener('keydown',e=>{
+ if(st!=='fight')return;
+ const n=parseInt(e.key);
+ if(n>=1&&n<=9)play(n-1);
+ if(e.key==='e'||e.key==='Enter')endTurn()});
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Heal to full',()=>{hp=maxHp;ui()});
+ DEV.add('+5 energy',()=>{en+=5;ui()});
+ DEV.add('Kill the enemies',()=>{for(const f of foes)f.hp=0;ui();winFight()});
+ DEV.add('Draw 5',()=>draw(5))};dr();
+window.__deck={get st(){return st},get hp(){return hp},get floor(){return floor},get score(){return score},
+ get hand(){return hand},get foes(){return foes},get en(){return en},play,endTurn,start(){$('ov').classList.add('hide');newRun()}};
+})();
+</script></body></html>

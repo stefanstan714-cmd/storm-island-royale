@@ -1,0 +1,233 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Pizza Rush · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#170f0a;color:#fff3e6;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+body{background:radial-gradient(circle at 50% 0%,#3d2415,#140d08 70%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(22,13,8,.76);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#wrap{position:absolute;inset:50px 0 0;display:flex;gap:10px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));overflow:hidden}
+@media(max-width:860px){#wrap{flex-direction:column;overflow:auto}}
+#left{flex:1.25;display:flex;flex-direction:column;gap:8px;min-width:0}
+#right{width:300px;display:flex;flex-direction:column;gap:6px;overflow-y:auto}
+@media(max-width:860px){#right{width:auto}}
+.pan{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px}
+.pan h3{margin:0 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+#queue{display:flex;gap:7px;overflow-x:auto;min-height:104px;align-items:flex-start}
+.cust{flex:none;width:92px;background:rgba(0,0,0,.3);border-radius:12px;padding:7px 6px;text-align:center;position:relative;border:2px solid transparent}
+.cust.on{border-color:#ffd23f}
+.cust .face{font-size:24px;line-height:1}
+.cust .want{font-size:10px;opacity:.85;margin-top:3px;line-height:1.25;min-height:26px;font-weight:800}
+.cust .bar{height:4px;border-radius:9px;background:rgba(255,255,255,.18);margin-top:5px;overflow:hidden}
+.cust .bar i{display:block;height:100%;background:#6ee07a}
+.cust.mad .bar i{background:#ff5566}
+#build{display:flex;flex-wrap:wrap;gap:6px}
+#build button{background:rgba(255,255,255,.1);border:2px solid transparent;border-radius:11px;padding:8px 11px;color:#fff;font:900 13px Nunito,sans-serif;cursor:pointer}
+#build button.on{border-color:#ffd23f;background:rgba(255,210,63,.22)}
+#build button:disabled{opacity:.35;cursor:not-allowed}
+#pizza{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#pz{width:112px;height:112px;border-radius:50%;background:#2a1b10;position:relative;flex:none;border:3px solid #6b4a2a}
+#pz .l{position:absolute;inset:0;border-radius:50%}
+#act{display:flex;gap:6px;flex-wrap:wrap}
+#act button{border:0;border-radius:11px;padding:10px 16px;font:900 14px Nunito,sans-serif;cursor:pointer;background:linear-gradient(180deg,#ffc24d,#f08a1f);color:#2e1a00;box-shadow:0 5px 0 #9c5500}
+#act button.sec{background:linear-gradient(180deg,#9aa6c4,#56608a);color:#0c1020;box-shadow:0 5px 0 #333a57}
+#act button:disabled{opacity:.4;box-shadow:none}
+#ovens{display:flex;gap:7px;flex-wrap:wrap}
+.oven{width:74px;height:60px;border-radius:11px;background:rgba(0,0,0,.35);border:2px solid #6b4a2a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:900;position:relative;overflow:hidden}
+.oven .f{position:absolute;left:0;bottom:0;height:3px;background:#ff8a3d}
+.oven.done{border-color:#6ee07a;cursor:pointer}
+#up button{display:flex;justify-content:space-between;gap:8px;width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:8px 10px;color:#fff;font:900 12px Nunito,sans-serif;cursor:pointer;margin-bottom:5px;text-align:left}
+#up button small{display:block;font-weight:800;opacity:.6;font-size:10px;margin-top:1px}
+#up button .c{color:#ffd23f;white-space:nowrap}
+#up button:disabled{opacity:.42;cursor:not-allowed}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(14,8,4,.9)}
+#ov.hide{display:none}
+.card{width:min(460px,94vw);background:rgba(36,22,13,.97);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:22px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#ffb347);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#ffc24d,#f08a1f);color:#2e1a00;cursor:pointer;box-shadow:0 8px 0 #9c5500}
+.card button.alt{background:linear-gradient(180deg,#6f8dff,#4255d8);color:#fff;box-shadow:0 8px 0 #2a3480;margin-left:8px}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">💵 <b id="mn">40</b></div><div class="pill">⭐ <b id="rep">0</b></div><div class="pill">Served <b id="sv">0</b></div><div class="sp"></div><div class="pill">⏱ <b id="tm">5:00</b></div></div>
+<div id="wrap">
+ <div id="left">
+  <div class="pan"><h3>Queue</h3><div id="queue"></div></div>
+  <div class="pan"><h3>Build the pizza</h3>
+   <div id="pizza"><div id="pz"></div><div style="flex:1;min-width:150px"><div id="build"></div><div id="act" style="margin-top:8px"></div></div></div>
+  </div>
+  <div class="pan"><h3>Ovens</h3><div id="ovens"></div></div>
+ </div>
+ <div id="right" class="pan"><h3>Upgrades</h3><div id="up"></div></div>
+</div>
+<div id="ov"><div class="card">
+<h1>PIZZA RUSH</h1>
+<p>Customers queue up wanting particular toppings. Build it, bake it, hand it over before they walk out.</p>
+<p style="font-size:13px;opacity:.72">Spend the takings on ovens, staff, tables and better ingredients. A well-built shop half-runs itself. Five minutes on the clock.</p>
+<button id="go">Open the shop</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const TOP=[{k:'cheese',n:'Cheese',c:'#f6d97a'},{k:'pep',n:'Pepperoni',c:'#d9433f'},{k:'mush',n:'Mushroom',c:'#b99a78'},
+ {k:'olive',n:'Olive',c:'#4a4a2a'},{k:'pep2',n:'Peppers',c:'#4caf50'},{k:'ham',n:'Ham',c:'#f2a0a0'}];
+const FACES=['🙂','😀','😐','🤓','😎','🧐','😊'];
+let money=40,rep=0,served=0,left=300,st='menu';
+let queue=[],cur=null,sel=null,build={base:false,sauce:false,tops:[]},ovens=[],tick=null;
+let up={ovens:1,tables:3,prep:0,quality:0,marketing:0,speed:0};
+const COST={ovens:n=>Math.round(120*Math.pow(2.1,n-1)),tables:n=>Math.round(90*Math.pow(1.85,n-3)),
+ prep:n=>Math.round(220*Math.pow(2.3,n)),quality:n=>Math.round(160*Math.pow(2,n)),
+ marketing:n=>Math.round(140*Math.pow(2.05,n)),speed:n=>Math.round(180*Math.pow(2.2,n))};
+function reset(){money=40;rep=0;served=0;left=300;queue=[];cur=null;sel=null;
+ build={base:false,sauce:false,tops:[]};ovens=[];up={ovens:1,tables:3,prep:0,quality:0,marketing:0,speed:0};
+ for(let i=0;i<up.ovens;i++)ovens.push({busy:0,t:0,max:0,order:null});
+ ui()}
+function price(){return Math.round((9+up.quality*5)*(1+rep*0.012))}
+function newCust(){
+ if(queue.length>=up.tables)return;
+ const n=1+Math.floor(Math.random()*Math.min(3,1+Math.floor(served/6)));
+ const tops=[];const pool=TOP.slice(0,Math.min(TOP.length,3+Math.floor(served/5)));
+ while(tops.length<n){const t=pool[Math.floor(Math.random()*pool.length)];if(!tops.includes(t.k))tops.push(t.k)}
+ queue.push({id:Math.random(),face:FACES[Math.floor(Math.random()*FACES.length)],tops,
+  pat:1,max:26+up.quality*3,tip:0})}
+function ui(){
+ $('mn').textContent=money;$('rep').textContent=rep;$('sv').textContent=served;
+ // queue
+ const q=$('queue');q.textContent='';
+ for(const c of queue){
+  const d=document.createElement('div');d.className='cust'+(sel===c?' on':'')+(c.pat<.35?' mad':'');
+  d.innerHTML='<div class="face">'+(c.pat<.35?'😠':c.face)+'</div><div class="want">'+
+   c.tops.map(k=>TOP.find(t=>t.k===k).n).join('<br>')+'</div><div class="bar"><i style="width:'+Math.max(0,c.pat*100)+'%"></i></div>';
+  d.onclick=()=>{sel=c;ui()};q.appendChild(d)}
+ if(!queue.length)q.innerHTML='<div style="opacity:.5;font-weight:800;font-size:13px;padding:12px">Nobody yet…</div>';
+ // pizza
+ const pz=$('pz');pz.textContent='';
+ if(build.base){const b=document.createElement('div');b.className='l';b.style.background='#e8c27a';b.style.inset='8px';b.style.borderRadius='50%';pz.appendChild(b)}
+ if(build.sauce){const s=document.createElement('div');s.className='l';s.style.background='#c0392b';s.style.inset='16px';s.style.borderRadius='50%';pz.appendChild(s)}
+ build.tops.forEach((k,i)=>{const t=TOP.find(t=>t.k===k);
+  for(let j=0;j<6;j++){const d=document.createElement('div');const a=(j/6)*6.283+i;
+   d.style.cssText='position:absolute;width:13px;height:13px;border-radius:50%;background:'+t.c+
+   ';left:'+(50+Math.cos(a)*26)+'%;top:'+(50+Math.sin(a)*26)+'%;transform:translate(-50%,-50%)';pz.appendChild(d)}});
+ // build buttons
+ const bd=$('build');bd.textContent='';
+ const mk=(label,on,fn,dis)=>{const b=document.createElement('button');b.textContent=label;b.className=on?'on':'';
+  b.disabled=!!dis;b.onclick=fn;bd.appendChild(b)};
+ mk('Base',build.base,()=>{build.base=true;ui()},build.base);
+ mk('Sauce',build.sauce,()=>{if(build.base){build.sauce=true;ui()}},build.sauce||!build.base||up.prep>0&&false);
+ for(const t of TOP.slice(0,Math.min(TOP.length,3+Math.floor(served/5))))
+  mk(t.n,build.tops.includes(t.k),()=>{if(!build.sauce)return;
+   if(build.tops.includes(t.k))build.tops=build.tops.filter(k=>k!==t.k);else build.tops.push(t.k);ui()},!build.sauce);
+ // actions
+ const ac=$('act');ac.textContent='';
+ const free=ovens.find(o=>!o.busy);
+ const bake=document.createElement('button');bake.textContent='Into the oven';
+ bake.disabled=!build.sauce||!sel||!free;
+ bake.onclick=()=>{
+  if(!sel||!free)return;
+  const want=sel.tops.slice().sort().join(','),got=build.tops.slice().sort().join(',');
+  free.busy=1;free.max=Math.max(1.4,4.2-up.speed*0.55);free.t=free.max;
+  free.order={cust:sel,ok:want===got,tops:build.tops.slice()};
+  queue=queue.filter(c=>c!==sel);sel=null;build={base:false,sauce:false,tops:[]};ui()};
+ ac.appendChild(bake);
+ const clr=document.createElement('button');clr.className='sec';clr.textContent='Bin it';
+ clr.disabled=!build.base;clr.onclick=()=>{build={base:false,sauce:false,tops:[]};ui()};ac.appendChild(clr);
+ // ovens
+ const ob=$('ovens');ob.textContent='';
+ ovens.forEach((o,i)=>{
+  const d=document.createElement('div');d.className='oven'+(o.busy&&o.t<=0?' done':'');
+  d.innerHTML=o.busy?(o.t>0?'🔥<div style="font-size:10px">'+o.t.toFixed(1)+'s</div><div class="f" style="width:'+(100-o.t/o.max*100)+'%"></div>':'✅<div style="font-size:10px">Serve</div>'):'<div style="opacity:.45">Empty</div>';
+  if(o.busy&&o.t<=0)d.onclick=()=>serve(i);
+  ob.appendChild(d)});
+ // upgrades
+ const u=$('up');u.textContent='';
+ const addU=(key,label,sub,lvl,max)=>{
+  const c=COST[key](lvl);
+  const b=document.createElement('button');b.disabled=money<c||(max&&lvl>=max);
+  b.innerHTML='<span>'+label+' <small>'+sub+'</small></span><span class="c">'+(max&&lvl>=max?'MAX':c+'💵')+'</span>';
+  b.onclick=()=>{if(money<c)return;money-=c;
+   if(key==='ovens'){up.ovens++;ovens.push({busy:0,t:0,max:0,order:null})}else up[key]++;ui()};
+  u.appendChild(b)};
+ addU('ovens','Another oven','bake '+(up.ovens+1)+' at once',up.ovens,6);
+ addU('tables','More tables','queue up to '+(up.tables+1),up.tables,8);
+ addU('speed','Hotter ovens','bake faster',up.speed,5);
+ addU('quality','Better ingredients','+5 per pizza, more patience',up.quality,6);
+ addU('prep','Prep cook','adds the sauce for you',up.prep,1);
+ addU('marketing','Marketing','customers arrive faster',up.marketing,6);
+}
+function serve(i){
+ const o=ovens[i];if(!o.busy||o.t>0)return;
+ const ord=o.order;o.busy=0;o.order=null;
+ if(ord.ok){
+  const tip=Math.round(price()*(0.4+ord.cust.pat*0.8));
+  money+=price()+tip;rep++;served++;
+  flash('+'+(price()+tip)+'💵','#6ee07a')}
+ else{money+=Math.round(price()*0.3);rep=Math.max(0,rep-2);served++;flash('Wrong order!','#ff5566')}
+ ui()}
+let fl=null,flT=0;
+function flash(t,c){fl={t,c};flT=1.2}
+function step(dt){
+ if(st!=='play')return;
+ left-=dt;
+ if(left<=0){left=0;st='over';clearInterval(tick);return over()}
+ $('tm').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+ const rate=0.45+up.marketing*0.22+served*0.004;
+ if(Math.random()<dt*rate)newCust();
+ let dirty=false;
+ for(const c of queue){
+  c.pat-=dt/c.max;
+  if(c.pat<=0){c.gone=1;rep=Math.max(0,rep-3);dirty=true;flash('Walked out','#ff5566')}}
+ if(queue.some(c=>c.gone)){queue=queue.filter(c=>!c.gone);dirty=true}
+ for(const o of ovens)if(o.busy&&o.t>0){o.t-=dt;if(o.t<=0){o.t=0;dirty=true}}
+ if(up.prep&&build.base&&!build.sauce){build.sauce=true;dirty=true}
+ if(flT>0){flT-=dt;if(flT<=0)fl=null}
+ ui0();if(dirty)ui()}
+function ui0(){
+ for(let i=0;i<queue.length;i++){const el=$('queue').children[i];if(!el)continue;
+  const b=el.querySelector('.bar i');if(b)b.style.width=Math.max(0,queue[i].pat*100)+'%';
+  el.classList.toggle('mad',queue[i].pat<.35)}
+ const ob=$('ovens');
+ ovens.forEach((o,i)=>{const d=ob.children[i];if(!d||!o.busy||o.t<=0)return;
+  const f=d.querySelector('.f');if(f)f.style.width=(100-o.t/o.max*100)+'%';
+  const s=d.querySelector('div');if(s)s.textContent=o.t.toFixed(1)+'s'});
+ if(fl){let e=document.getElementById('flash');
+  if(!e){e=document.createElement('div');e.id='flash';
+   e.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:5;font:900 20px Nunito,sans-serif;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.5)';
+   document.body.appendChild(e)}
+  e.textContent=fl.t;e.style.color=fl.c;e.style.opacity=Math.min(1,flT)}
+ else{const e=document.getElementById('flash');if(e)e.style.opacity=0}}
+function start(){reset();st='play';$('ov').classList.add('hide');
+ clearInterval(tick);let last=Date.now();
+ tick=setInterval(()=>{const n=Date.now();const dt=Math.min(.2,(n-last)/1000);last=n;step(dt)},80);
+ newCust();ui()}
+function over(){
+ const score=money+rep*120+served*90;
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>CLOSING TIME</h1>'+
+  '<p>You served <b style="color:#fff">'+served+'</b> pizzas and banked <b style="color:#ffd23f">'+money+'💵</b>.</p>'+
+  '<p style="font-size:14px">Reputation <b style="color:#6ee07a">'+rep+'</b> · ovens '+up.ovens+' · tables '+up.tables+'</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p>'+
+  '<p id="saveT" style="min-height:1.3em"></p>'+
+  '<button id="again">Open again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=start;
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score);try{dispatchEvent(new CustomEvent('p2d:break',{detail:'pizza-end'}))}catch(e){}}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'pizzarush',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'pizzarush'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+reset();
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('+5000 money',()=>{money+=5000;ui()});
+ DEV.add('+2 minutes',()=>{left+=120});
+ DEV.add('Fill the queue',()=>{for(let i=0;i<5;i++)newCust();ui()});
+ DEV.add('Perfect the current order',()=>{if(sel){build.base=true;build.sauce=true;build.tops=sel.tops.slice();ui()}})};dr();
+window.__pizza={get st(){return st},get money(){return money},get served(){return served},get queue(){return queue},start,
+ auto(){const c=queue[0];if(!c)return false;sel=c;build.base=true;build.sauce=true;build.tops=c.tops.slice();ui();
+  const bake=$('act').children[0];if(bake&&!bake.disabled){bake.click();return true}return false},
+ serveAll(){ovens.forEach((o,i)=>{if(o.busy&&o.t<=0)serve(i)})}};
+})();
+</script></body></html>

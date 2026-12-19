@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pillow Fight Tower · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+<script src="/js/duel.js"></script>
+<script>
+(()=>{
+
+const WW=640,TOPH=2300,G=1700,JV=760,RUN=270;let L=[],P=[],Q=[],camY=0,camS=1,parts=[];
+function genTower(){L=[{x:0,y:0,w:WW,ground:1}];let x=WW/2,y=0;while(y>-TOPH+120){const dy=70+Math.random()*30,w=110+Math.random()*60;let nx=x+(Math.random()<.5?-1:1)*(80+Math.random()*120);nx=Math.max(w/2+10,Math.min(WW-w/2-10,nx));y-=dy;L.push({x:nx-w/2,y,w});
+  if(Math.random()<.5){const sx=nx<WW/2?nx+180+Math.random()*80:nx-180-Math.random()*80;if(sx>60&&sx<WW-60)L.push({x:sx-55,y:y+Math.random()*30-15,w:110})}x=nx}
+ L.push({x:x-80,y:y-90,w:160,top:1})}
+const topY=()=>L[L.length-1].y;window.__P=()=>P;
+Duel({id:'pillow',title:'Pillow Fight <span style="color:#ffd23f">Tower</span>',sub:'Race to the trophy at the top! Throw pillows to knock your rival off the ledges. First to 2 wins.',colors:['#ff5d6d','#3fa9ff'],names:['Red','Blue'],win:2,actLabel:'PILLOW',
+ setup(D){genTower();P=[{x:WW/2-60,y:0,vx:0,vy:0,on:L[0],f:1,cd:0,st:0},{x:WW/2+60,y:0,vx:0,vy:0,on:L[0],f:-1,cd:0,st:0}];Q=[];camY=-200;parts=[]},
+ update(dt,D){P.forEach((p,i)=>{const I=D.inp[i];p.cd-=dt;p.st=Math.max(0,p.st-dt);const want=p.st>0?0:(I.r?1:0)-(I.l?1:0);if(want)p.f=want;
+   const acc=p.on?2400:1500;if(want)p.vx+=want*acc*dt;else if(p.on)p.vx*=Math.exp(-14*dt);if(p.st<=0)p.vx=Math.max(-RUN,Math.min(RUN,p.vx));
+   if(I.u&&p.on&&p.st<=0){p.vy=-JV;p.on=null;D.beep(520,.05,'triangle',.02)}if(!I.u&&p.vy<-280)p.vy+=G*1.4*dt;
+   p.vy+=G*dt;const oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.x<14){p.x=14;p.vx=0}if(p.x>WW-14){p.x=WW-14;p.vx=0}
+   p.on=null;if(p.vy>=0)for(const l of L){if(p.x>l.x-8&&p.x<l.x+l.w+8&&oy<=l.y+1&&p.y>=l.y){p.y=l.y;p.vy=0;p.on=l;if(l.top)D.roundWin(i,(D.mode==='cpu'&&i===1?'CPU':D.N[i])+' reached the top!');break}}
+   if(I.ap&&p.cd<=0&&p.st<=0){Q.push({x:p.x+p.f*18,y:p.y-26,vx:p.f*560+p.vx*.3,vy:-120,o:i,t:1.4});p.cd=.7;D.beep(380,.06,'triangle')}});
+  for(const q of Q){q.t-=dt;q.vy+=500*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;const o=P[1-q.o];if(Math.abs(q.x-o.x)<22&&q.y>o.y-46&&q.y<o.y+4){q.t=0;o.vx=Math.sign(q.vx)*460;o.vy=-300;o.on=null;o.st=.45;D.beep(180,.12,'square',.04);for(let k=0;k<12;k++)parts.push({x:q.x,y:q.y,vx:(Math.random()-.5)*300,vy:-Math.random()*200,t:.7})}}
+  Q=Q.filter(q=>q.t>0&&q.x>-50&&q.x<WW+50)},
+ cpu(D,i){const p=P[i],o=P[1-i],out={};
+  if(p.on){p.tgt=null;const c=L.filter(l=>l!==p.on&&l.y<p.y-30&&l.y>p.y-155).map(l=>({l,dx:Math.max(l.x+18,Math.min(l.x+l.w-18,p.x))-p.x})).sort((a,b)=>Math.abs(a.dx)-Math.abs(b.dx))[0];
+   if(c){if(Math.abs(c.dx)<105){out.u=1;p.tgt=c.l}else{const dir=c.dx>0?1:-1,edge=!p.on.ground&&(dir>0?p.x>p.on.x+p.on.w-14:p.x<p.on.x+14);if(!edge)out[dir>0?'r':'l']=1;else{out.u=1;p.tgt=c.l}}}
+   else out[p.x<WW/2?'r':'l']=1}
+  else{if(p.vy<0)out.u=1;const t=p.tgt;if(t){const cx=t.x+t.w/2;if(Math.abs(cx-p.x)>10)out[cx>p.x?'r':'l']=1}}
+  if(Math.abs(o.y-p.y)<50&&Math.abs(o.x-p.x)<260&&p.on&&Math.random()<.04){out.r=o.x>p.x;out.l=o.x<p.x;out.a=1}return out},
+ draw(g,D){const A=D.area,lo=Math.max(P[0].y,P[1].y),hi=Math.min(P[0].y,P[1].y),span=Math.max(520,lo-hi+300);camS=Math.min(A.w/WW,A.h/span);const target=(lo+hi)/2;camY+=(target-camY)*.08;
+  const X=x=>A.x+(A.w-WW*camS)/2+x*camS,Y=y=>A.y+A.h/2+(y-camY)*camS;const k=Math.min(1,Math.max(0,-camY/TOPH));
+  const bg=g.createLinearGradient(0,0,0,D.H);bg.addColorStop(0,k>.6?'#3a2a7a':'#8fc7ff');bg.addColorStop(1,k>.6?'#7a5ab8':'#d8eeff');g.fillStyle=bg;g.fillRect(0,0,D.W,D.H);
+  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(X(0),0,WW*camS,D.H);g.fillStyle='rgba(0,0,0,.15)';g.fillRect(X(0)-6,0,6,D.H);g.fillRect(X(WW),0,6,D.H);
+  for(const l of L){const y=Y(l.y);if(y<-40||y>D.H+40)continue;if(l.ground){g.fillStyle='#6cc24a';g.fillRect(X(0),y,WW*camS,D.H)}else{g.fillStyle=l.top?'#ffd23f':'#c98f52';g.fillRect(X(l.x),y,l.w*camS,14*camS);g.fillStyle='rgba(255,255,255,.3)';g.fillRect(X(l.x),y,l.w*camS,4*camS)}
+   if(l.top){g.font=Math.round(46*camS)+'px serif';g.textAlign='center';g.fillText('🏆',X(l.x+l.w/2),y-10*camS)}}
+  P.forEach((p,i)=>{const x=X(p.x),y=Y(p.y),s=camS;g.fillStyle=D.C[i];g.beginPath();g.ellipse(x,y-22*s,17*s,22*s,0,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x+p.f*6*s,y-28*s,5*s,0,7);g.fill();g.fillStyle='#1d2340';g.beginPath();g.arc(x+p.f*7*s,y-28*s,2.5*s,0,7);g.fill();
+   if(p.st>0){g.font=Math.round(18*s)+'px serif';g.textAlign='center';g.fillText('💫',x,y-50*s)}const m=Math.round(Math.max(0,-p.y/10));g.font='900 '+Math.round(13*s)+'px Nunito,sans-serif';g.fillStyle='#fff';g.textAlign='center';g.fillText(m+' m',x,y-50*s)});
+  for(const q of Q){g.save();g.translate(X(q.x),Y(q.y));g.rotate(q.t*12);g.fillStyle='#fff';g.fillRect(-14*camS,-9*camS,28*camS,18*camS);g.strokeStyle=D.C[q.o];g.lineWidth=2;g.strokeRect(-14*camS,-9*camS,28*camS,18*camS);g.restore()}
+  for(const q of parts){q.vy+=300/60;q.x+=q.vx/60;q.y+=q.vy/60;q.t-=1/60;g.fillStyle='rgba(255,255,255,'+Math.max(0,q.t)+')';g.beginPath();g.ellipse(X(q.x),Y(q.y),5*camS,3*camS,q.t*5,0,7);g.fill()}parts=parts.filter(q=>q.t>0)}});
+
+})();
+</script>
+<script src="/js/dev.js"></script>
+</body>
+</html>

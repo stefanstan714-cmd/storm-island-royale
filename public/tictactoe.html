@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tic-Tac-Toe · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+:root{--sun:#ffc531;--x:#ff5d8f;--o:#3fd0ff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 10%,#4a2a8c,#1c1240 75%);color:#fff;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#top{position:fixed;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:2}
+.btn{border:0;border-radius:12px;background:rgba(0,0,0,.3);color:#fff;font:900 14px Nunito,sans-serif;padding:10px 12px;cursor:pointer;text-decoration:none}
+#home{display:none}body.solo #home{display:inline-block}.sp{margin-left:auto}
+main{position:fixed;inset:62px 0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px}
+h1{font:clamp(34px,8vw,58px)/1 'Lilita One',sans-serif;margin:0;font-weight:400}h1 .x{color:var(--x)}h1 .o{color:var(--o)}
+.seg{display:flex;background:rgba(0,0,0,.3);border-radius:999px;padding:4px;gap:4px;flex-wrap:wrap;justify-content:center}.seg button{border:0;border-radius:999px;padding:8px 14px;font:900 14px Nunito,sans-serif;background:transparent;color:#fff;cursor:pointer}.seg button.on{background:#fff;color:#2a1a5c}
+#score{display:flex;gap:10px}.sc{background:rgba(0,0,0,.28);border-radius:14px;padding:6px 16px;text-align:center;font-weight:900;font-size:13px;min-width:86px}.sc b{display:block;font:30px 'Lilita One',sans-serif;font-weight:400}
+.sc.x b{color:var(--x)}.sc.o b{color:var(--o)}.sc.turn{outline:3px solid var(--sun)}
+#wrap{position:relative;width:min(80vw,52vh,420px);aspect-ratio:1}
+#b{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cell{background:rgba(255,255,255,.1);border-radius:18px;cursor:pointer;position:relative;transition:background .15s}
+.cell:hover{background:rgba(255,255,255,.18)}
+.cell svg{position:absolute;inset:14%;width:72%;height:72%;overflow:visible}
+.cell path,.cell circle{fill:none;stroke-width:14;stroke-linecap:round;stroke-dasharray:200;stroke-dashoffset:200;animation:draw .28s ease-out forwards}
+.cell .xp{stroke:var(--x)}.cell .xp:nth-child(2){animation-delay:.12s}.cell .oc{stroke:var(--o)}
+@keyframes draw{to{stroke-dashoffset:0}}
+#line{position:absolute;inset:0;pointer-events:none;overflow:visible}
+#line line{stroke:var(--sun);stroke-width:12;stroke-linecap:round;stroke-dasharray:600;stroke-dashoffset:600;animation:draw2 .35s ease-out forwards}
+@keyframes draw2{to{stroke-dashoffset:0}}
+#msg{font:26px 'Lilita One',sans-serif;min-height:32px}
+.go{font:22px 'Lilita One',sans-serif;border:0;border-radius:999px;padding:10px 34px;background:var(--sun);color:#3a2a00;box-shadow:0 5px 0 #d69c00;cursor:pointer}
+.go.hidden{visibility:hidden}
+@media(max-height:640px){h1{display:none}}
+</style>
+</head>
+<body>
+<div id="top"><a class="btn" id="home" href="/" target="_top">‹ play2d</a><div class="sp"></div><button class="btn" id="resetB">Reset score</button></div>
+<main>
+ <h1>Tic-<span class="x">Tac</span>-<span class="o">Toe</span></h1>
+ <div class="seg" id="modeS"><button data-m="easy">🤖 Easy</button><button data-m="medium">🤖 Medium</button><button data-m="hard">🤖 Unbeatable</button><button data-m="2p">👥 2 players</button></div>
+ <div id="score"><div class="sc x" id="sX">You (X)<b id="nX">0</b></div><div class="sc">Draws<b id="nD">0</b></div><div class="sc o" id="sO">Bot (O)<b id="nO">0</b></div></div>
+ <div id="wrap"><div id="b"></div><svg id="line" viewBox="0 0 300 300"></svg></div>
+ <div id="msg"></div>
+ <button class="go hidden" id="nextB">▶ Next round</button>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+if(window.top===window)document.body.classList.add('solo');
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let mode=['easy','medium','hard','2p'].includes(store.get('ttt_mode'))?store.get('ttt_mode'):'medium',B=Array(9).fill(''),turn='X',first='X',over=false,busy=false,devPeek=false;
+let SC={};try{SC=JSON.parse(store.get('ttt_score')||'{}')}catch(e){}
+const sc=()=>SC[mode]=SC[mode]||{X:0,O:0,D:0};
+let AC=null;function beep(f,d,type,v){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'triangle';o.frequency.value=f;g.gain.value=v||.04;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+const cells=[...Array(9)].map((_,i)=>{const d=document.createElement('div');d.className='cell';d.onclick=()=>human(i);$('b').appendChild(d);return d});
+function winner(b){for(const l of LINES){const[a,c,d]=l;if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{p:b[a],l}}return b.every(x=>x)?{p:'D'}:null}
+function minimax(b,p,me,depth){const w=winner(b);if(w)return w.p==='D'?0:(w.p===me?10-depth:depth-10);let best=p===me?-99:99;
+ for(let i=0;i<9;i++){if(b[i])continue;b[i]=p;const v=minimax(b,p==='X'?'O':'X',me,depth+1);b[i]='';best=p===me?Math.max(best,v):Math.min(best,v)}return best}
+function botMove(){const empty=B.map((v,i)=>v?-1:i).filter(i=>i>=0);
+ const rnd=()=>empty[Math.floor(Math.random()*empty.length)];
+ const smart=()=>{let bv=-99,bi=[];for(const i of empty){B[i]='O';const v=minimax(B,'X','O',0);B[i]='';if(v>bv){bv=v;bi=[i]}else if(v===bv)bi.push(i)}return bi[Math.floor(Math.random()*bi.length)]};
+ if(mode==='easy')return Math.random()<.25?smart():rnd();
+ if(mode==='medium'){// win or block, otherwise sometimes slip up
+  for(const who of ['O','X'])for(const i of empty){B[i]=who;const w=winner(B);B[i]='';if(w&&w.p===who)return i}return Math.random()<.6?smart():rnd()}
+ return smart()}
+function put(i,p){B[i]=p;cells[i].innerHTML=p==='X'?'<svg viewBox="0 0 100 100"><path class="xp" d="M15 15 L85 85"/><path class="xp" d="M85 15 L15 85"/></svg>':'<svg viewBox="0 0 100 100"><circle class="oc" cx="50" cy="50" r="36"/></svg>';beep(p==='X'?520:660,.08)}
+function human(i){if(over||busy||B[i])return;if(mode!=='2p'&&turn!=='X')return;put(i,turn);if(!check()){turn=turn==='X'?'O':'X';paint();if(mode!=='2p'&&turn==='O'){busy=true;setTimeout(()=>{busy=false;if(over)return;put(botMove(),'O');if(!check()){turn='X';paint()}},420)}}}
+function check(){const w=winner(B);if(!w)return false;over=true;const s=sc();
+ if(w.p==='D'){s.D++;$('msg').textContent="It's a draw!";beep(330,.25)}
+ else{s[w.p]++;const l=w.l,cx=i=>(i%3)*100+50,cy=i=>Math.floor(i/3)*100+50;$('line').innerHTML='<line x1="'+cx(l[0])+'" y1="'+cy(l[0])+'" x2="'+cx(l[2])+'" y2="'+cy(l[2])+'"/>';
+  $('msg').textContent=mode==='2p'?'Player '+w.p+' wins!':w.p==='X'?'🎉 You win!':'🤖 The bot wins!';if(w.p==='X'||mode==='2p'){beep(660,.12);setTimeout(()=>beep(880,.12),120);setTimeout(()=>beep(1320,.25),240)}else beep(200,.3,'sawtooth')}
+ store.set('ttt_score',JSON.stringify(SC));paint();$('nextB').classList.remove('hidden');return true}
+function newRound(){B=Array(9).fill('');over=false;cells.forEach(c=>c.innerHTML='');$('line').innerHTML='';$('nextB').classList.add('hidden');first=first==='X'?'O':'X';turn=first;paint();
+ if(mode!=='2p'&&turn==='O'){busy=true;setTimeout(()=>{busy=false;put(botMove(),'O');turn='X';paint()},500)}}
+function paint(){const s=sc();$('nX').textContent=s.X;$('nO').textContent=s.O;$('nD').textContent=s.D;$('sX').firstChild.nodeValue=mode==='2p'?'Player X':'You (X)';$('sO').firstChild.nodeValue=mode==='2p'?'Player O':'Bot (O)';
+ $('sX').classList.toggle('turn',!over&&turn==='X');$('sO').classList.toggle('turn',!over&&turn==='O');
+ if(!over)$('msg').textContent=mode==='2p'?'Player '+turn+"'s turn":turn==='X'?'Your turn':'Bot is thinking…';
+ for(const b of $('modeS').children)b.classList.toggle('on',b.dataset.m===mode);
+ cells.forEach((c,i)=>c.style.outline=devPeek&&!over&&!B[i]&&turn==='X'&&bestFor('X')===i?'3px solid #7dff9a':'')}
+function bestFor(p){let bv=-99,bi=-1;for(let i=0;i<9;i++){if(B[i])continue;B[i]=p;const v=minimax(B,p==='X'?'O':'X',p,0);B[i]='';if(v>bv){bv=v;bi=i}}return bi}
+for(const b of $('modeS').children)b.onclick=()=>{mode=b.dataset.m;store.set('ttt_mode',mode);first='O';newRound()};
+$('nextB').onclick=newRound;$('resetB').onclick=()=>{SC[mode]={X:0,O:0,D:0};store.set('ttt_score',JSON.stringify(SC));paint()};
+window.__ttt={human,get B(){return B},get over(){return over},newRound,set mode(m){mode=m}};
+// ---- dev mode cheats (admins only, see /js/dev.js) ----
+const devReady=()=>{if(!window.DEV)return setTimeout(devReady,200);DEV.toggle('Show the best move',()=>devPeek,v=>{devPeek=v;paint()});DEV.add('+5 wins',()=>{sc().X+=5;store.set('ttt_score',JSON.stringify(SC));paint()})};devReady();
+first='O';newRound();
+})();
+</script>
+<script src="/js/dev.js"></script>
+</body>
+</html>

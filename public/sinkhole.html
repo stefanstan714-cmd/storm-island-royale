@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Sinkhole · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#15171c;color:#eef2ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;pointer-events:none;flex-wrap:wrap}
+#hud a,#hud .pill{pointer-events:auto;background:rgba(10,12,20,.74);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#lb{position:fixed;right:10px;top:48px;z-index:3;background:rgba(10,12,20,.7);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 10px;font-size:12px;font-weight:800;min-width:132px}
+#lb div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+#lb div.me{color:#ffd23f}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 30%,#2a2f3e,#0a0c12 72%)}
+#ov.hide{display:none}
+.card{width:min(460px,94vw);background:rgba(16,19,30,.95);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:22px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#8a93ad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#9aa6c4,#56608a);color:#0c1020;cursor:pointer;box-shadow:0 8px 0 #333a57}
+.card button:active{transform:translateY(3px);box-shadow:0 5px 0 #333a57}
+.card button.alt{background:linear-gradient(180deg,#6f8dff,#4255d8);color:#fff;box-shadow:0 8px 0 #2a3480;margin-left:8px}
+.rk{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:13px;font-weight:800}
+.rk div{display:flex;justify-content:space-between;background:rgba(255,255,255,.07);border-radius:8px;padding:5px 10px}
+.rk div.me{background:rgba(255,210,63,.22)}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">Size <b id="sz">1</b></div><div class="pill">Score <b id="sc">0</b></div><div class="sp"></div><div class="pill">⏱ <b id="tm">3:00</b></div></div>
+<div id="lb"></div>
+<div id="ov"><div class="card">
+<h1>SINKHOLE</h1>
+<p>You are a hole in the ground. Swallow anything smaller than you and grow wider with every bite.</p>
+<p style="font-size:13px;opacity:.72">Bins first, then benches and people, then cars, then whole buildings. Five rival holes are doing exactly the same thing, and a bigger hole can swallow you. Three minutes.</p>
+<button id="go">Open up</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d');
+let vw,vh,dpr=Math.min(2,devicePixelRatio||1);
+function rs(){vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px'}
+rs();addEventListener('resize',rs);
+const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>v<a?a:v>b?b:v;
+const AW=2400,AH=1800;
+// tier, radius needed, points, draw size, colour
+const KINDS=[
+ {n:'bin',need:16,pts:10,w:16,h:20,c:'#4a7a5a'},
+ {n:'cone',need:16,pts:8,w:14,h:16,c:'#e2763a'},
+ {n:'bench',need:24,pts:25,w:44,h:16,c:'#8a6240'},
+ {n:'person',need:28,pts:40,w:16,h:16,c:'#ffd9b0'},
+ {n:'lamp',need:34,pts:55,w:12,h:46,c:'#9aa6c4'},
+ {n:'tree',need:40,pts:70,w:34,h:34,c:'#3f8f4f'},
+ {n:'car',need:52,pts:140,w:56,h:30,c:'#d94a56'},
+ {n:'van',need:64,pts:200,w:74,h:34,c:'#4a7fd9'},
+ {n:'stall',need:78,pts:300,w:70,h:60,c:'#c9a227'},
+ {n:'house',need:98,pts:600,w:120,h:100,c:'#8b6f5e'},
+ {n:'tower',need:130,pts:1200,w:150,h:170,c:'#6b7a94'},
+];
+let holes=[],items=[],me=null,st='menu',left=180,parts=[],mouse={x:0,y:0},touch=null;
+const NAMES=['Gulp','Chasm','Pitfall','Crater','Maw'];
+function area(r){return r*r}
+function rFromA(a){return Math.sqrt(a)}
+function mk(bot,i){return{x:R(200,AW-200),y:R(200,AH-200),r:19,score:0,bot,name:bot?NAMES[i-1]:'You',
+ col:bot?['#ff6b6b','#4fc3ff','#6ee07a','#ffb347','#b07bff'][i-1]:'#14161d',tx:0,ty:0,tt:0,alive:true}}
+function reset(){
+ holes=[];for(let i=0;i<6;i++)holes.push(mk(i>0,i));me=holes[0];
+ items=[];parts=[];left=180;
+ // lay out a rough town
+ for(let i=0;i<340;i++){
+  const t=KINDS[Math.floor(Math.pow(Math.random(),1.7)*KINDS.length)];
+  items.push({k:t,x:R(60,AW-60),y:R(60,AH-60),a:Math.random()<.5?0:Math.PI/2,gone:0,fall:0})}
+ $('sc').textContent=0;$('sz').textContent=1}
+function swallow(h,it){
+ it.gone=1;it.fall=0;
+ h.score+=it.k.pts;
+ h.r=rFromA(area(h.r)+it.k.w*it.k.h*0.34);
+ if(h===me){$('sc').textContent=h.score.toLocaleString();$('sz').textContent=Math.round(h.r/19*10)/10;
+  for(let i=0;i<6;i++)parts.push({x:it.x,y:it.y,vx:R(-60,60),vy:R(-60,60),l:R(.2,.5),c:it.k.c,s:R(2,5)})}}
+function step(dt){
+ if(st!=='play')return;
+ left-=dt;if(left<=0){left=0;st='over';return setTimeout(over,400)}
+ $('tm').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+ // player steering
+ if(me.alive){
+  let tx,ty;
+  if(touch){tx=touch.x;ty=touch.y}else{tx=mouse.x;ty=mouse.y}
+  const wx=me.x+(tx-vw/2),wy=me.y+(ty-vh/2);
+  const dx=wx-me.x,dy=wy-me.y,d=Math.hypot(dx,dy);
+  const spd=(devFast?620:260)*(1-Math.min(.45,me.r/420));
+  if(d>6){me.x+=dx/d*spd*dt;me.y+=dy/d*spd*dt}
+  if(keys.a||keys.arrowleft)me.x-=spd*dt;if(keys.d||keys.arrowright)me.x+=spd*dt;
+  if(keys.w||keys.arrowup)me.y-=spd*dt;if(keys.s||keys.arrowdown)me.y+=spd*dt;
+ }
+ for(const h of holes){
+  if(!h.alive)continue;
+  if(h.bot){
+   h.tt-=dt;
+   if(h.tt<=0){
+    let best=null,bd=1e9;
+    for(const it of items){if(it.gone||it.k.need>h.r)continue;
+     const d=Math.hypot(it.x-h.x,it.y-h.y);if(d<bd){bd=d;best=it}}
+    const weak=holes.find(o=>o!==h&&o.alive&&o.r<h.r*.78&&Math.hypot(o.x-h.x,o.y-h.y)<520);
+    if(weak){h.tx=weak.x;h.ty=weak.y}
+    else if(best){h.tx=best.x;h.ty=best.y}
+    else{h.tx=R(100,AW-100);h.ty=R(100,AH-100)}
+    h.tt=R(.5,1.3)}
+   const dx=h.tx-h.x,dy=h.ty-h.y,d=Math.hypot(dx,dy)||1;
+   const spd=250*(1-Math.min(.45,h.r/420));
+   h.x+=dx/d*spd*dt;h.y+=dy/d*spd*dt}
+  h.x=cl(h.x,h.r,AW-h.r);h.y=cl(h.y,h.r,AH-h.r);
+  for(const it of items){
+   if(it.gone)continue;
+   if(it.k.need>h.r)continue;
+   if(Math.hypot(it.x-h.x,it.y-h.y)<h.r*.88)swallow(h,it)}
+  // holes eat holes
+  for(const o of holes){
+   if(o===h||!o.alive)continue;
+   if(h.r>o.r*1.22&&Math.hypot(o.x-h.x,o.y-h.y)<h.r*.8){
+    o.alive=false;h.score+=Math.round(o.score*.4)+200;h.r=rFromA(area(h.r)+area(o.r)*.55);
+    if(h===me){$('sc').textContent=h.score.toLocaleString();$('sz').textContent=Math.round(h.r/19*10)/10}
+    if(o===me){st='over';setTimeout(over,500)}}}
+ }
+ for(const it of items)if(it.gone)it.fall=Math.min(1,it.fall+dt*3.2);
+ for(const q of parts){q.l-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
+ parts=parts.filter(q=>q.l>0);
+ // board
+ const rank=holes.filter(h=>h.alive).sort((a,b)=>b.score-a.score).slice(0,6);
+ $('lb').innerHTML=rank.map((h,i)=>'<div class="'+(h===me?'me':'')+'"><span>'+(i+1)+'. '+h.name+'</span><span>'+h.score.toLocaleString()+'</span></div>').join('')}
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+cv.addEventListener('touchstart',e=>{const t=e.touches[0];touch={x:t.clientX,y:t.clientY};e.preventDefault()},{passive:false});
+cv.addEventListener('touchmove',e=>{const t=e.touches[0];touch={x:t.clientX,y:t.clientY};e.preventDefault()},{passive:false});
+cv.addEventListener('touchend',()=>{touch=null});
+function drawItem(g,it){
+ const k=it.k,s=it.gone?1-it.fall:1;
+ if(s<=.02)return;
+ g.save();g.translate(it.x,it.y);g.rotate(it.a);g.scale(s,s);
+ g.globalAlpha=s;
+ g.fillStyle='rgba(0,0,0,.3)';g.fillRect(-k.w/2+2,-k.h/2+3,k.w,k.h);
+ g.fillStyle=k.c;
+ if(k.n==='person'){g.beginPath();g.arc(0,-4,5,0,6.283);g.fill();g.fillStyle='#4a6fd9';g.fillRect(-4,0,8,12)}
+ else if(k.n==='tree'){g.fillStyle='#6b4a2a';g.fillRect(-4,0,8,14);g.fillStyle=k.c;g.beginPath();g.arc(0,-6,16,0,6.283);g.fill()}
+ else if(k.n==='lamp'){g.fillStyle='#777f94';g.fillRect(-2,-k.h/2,4,k.h);g.fillStyle='#ffe9a8';g.beginPath();g.arc(0,-k.h/2,6,0,6.283);g.fill()}
+ else if(k.n==='car'||k.n==='van'){g.beginPath();g.roundRect(-k.w/2,-k.h/2,k.w,k.h,6);g.fill();
+  g.fillStyle='rgba(180,220,255,.8)';g.fillRect(-k.w*.22,-k.h/2+4,k.w*.44,k.h-8);
+  g.fillStyle='#1b1f2a';g.fillRect(-k.w*.4,-k.h/2-3,12,5);g.fillRect(k.w*.22,-k.h/2-3,12,5)}
+ else if(k.n==='house'||k.n==='tower'||k.n==='stall'){
+  g.beginPath();g.roundRect(-k.w/2,-k.h/2,k.w,k.h,4);g.fill();
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(-k.w/2,-k.h/2,k.w,6);
+  g.fillStyle='rgba(255,235,170,.55)';
+  const cols=Math.max(2,Math.floor(k.w/26)),rws=Math.max(2,Math.floor(k.h/26));
+  for(let i=0;i<cols;i++)for(let j=0;j<rws;j++)g.fillRect(-k.w/2+8+i*(k.w-16)/cols,-k.h/2+12+j*(k.h-18)/rws,9,11)}
+ else{g.beginPath();g.roundRect(-k.w/2,-k.h/2,k.w,k.h,4);g.fill()}
+ g.restore();g.globalAlpha=1}
+function draw(){
+ const g=x;g.setTransform(dpr,0,0,dpr,0,0);
+ g.fillStyle='#1b1f27';g.fillRect(0,0,vw,vh);   // ART KIT PATCH
+ if(window.ART){
+  g.fillStyle=ART.stone(g,'#1b1f27','#121519','#2b313c');g.fillRect(0,0,vw,vh);
+  ART.toplight(g,vw,vh,'rgba(220,235,255,',0.07);
+  ART.vignette(g,vw,vh,0.4)}
+ const zoom=cl(Math.min(vw,vh)/(420+me.r*3.4),.34,1.1);
+ g.save();g.translate(vw/2,vh/2);g.scale(zoom,zoom);g.translate(-me.x,-me.y);
+ // ground + roads
+ g.fillStyle='#2f3a2c';g.fillRect(0,0,AW,AH);
+ g.fillStyle='#39414b';
+ for(let i=0;i<AW;i+=400)g.fillRect(i,0,70,AH);
+ for(let j=0;j<AH;j+=400)g.fillRect(0,j,AW,70);
+ g.fillStyle='rgba(255,255,255,.3)';
+ for(let i=0;i<AW;i+=400)for(let y2=0;y2<AH;y2+=60)g.fillRect(i+33,y2,4,28);
+ for(let j=0;j<AH;j+=400)for(let x2=0;x2<AW;x2+=60)g.fillRect(x2,j+33,28,4);
+ g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=12;g.strokeRect(0,0,AW,AH);
+ for(const it of items)if(!it.gone)drawItem(g,it);
+ // holes
+ for(const h of holes){
+  if(!h.alive)continue;
+  g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.arc(h.x,h.y,h.r*1.08,0,6.283);g.fill();
+  const hg=g.createRadialGradient(h.x,h.y,h.r*.15,h.x,h.y,h.r);
+  hg.addColorStop(0,'#000');hg.addColorStop(.72,h.bot?h.col:'#0a0c12');hg.addColorStop(1,h.bot?h.col:'#191d28');
+  g.fillStyle=hg;g.beginPath();g.arc(h.x,h.y,h.r,0,6.283);g.fill();
+  g.strokeStyle=h===me?'rgba(255,210,63,.9)':'rgba(255,255,255,.35)';g.lineWidth=3;g.stroke();
+  g.fillStyle=h===me?'#ffd23f':'#fff';g.font='900 '+Math.max(11,h.r*.4)+'px Nunito,sans-serif';g.textAlign='center';
+  g.fillText(h.name,h.x,h.y-h.r-8);g.textAlign='left'}
+ for(const it of items)if(it.gone&&it.fall<1)drawItem(g,it);
+ for(const q of parts){g.globalAlpha=Math.max(0,q.l*1.8);g.fillStyle=q.c;g.fillRect(q.x-q.s/2,q.y-q.s/2,q.s,q.s)}
+ g.globalAlpha=1;g.restore();
+ // what you can eat next
+ const nxt=KINDS.find(k=>k.need>me.r);
+ if(nxt&&st==='play'){g.fillStyle='rgba(10,12,20,.7)';g.beginPath();g.roundRect(vw/2-116,vh-46,232,32,12);g.fill();
+  g.fillStyle='#cfd6e8';g.font='800 13px Nunito,sans-serif';g.textAlign='center';
+  g.fillText('Next unlock: '+nxt.n+'  ('+Math.max(0,Math.ceil(nxt.need-me.r))+' more size)',vw/2,vh-25);g.textAlign='left'}}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function start(){reset();st='play';$('ov').classList.add('hide')}
+function over(){
+ const rank=holes.slice().sort((a,b)=>b.score-a.score);
+ const place=rank.indexOf(me)+1;
+ const bonus=me.alive?(place===1?1500:place===2?700:200):0;
+ const total=me.score+bonus;
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>'+(place===1&&me.alive?'BIGGEST HOLE':me.alive?'TIME':'SWALLOWED')+'</h1>'+
+  '<p>'+(me.alive?'You finished <b style="color:#fff">#'+place+'</b> of 6.':'A bigger hole got you.')+'</p>'+
+  '<div class="rk">'+rank.map((h,i)=>'<div class="'+(h===me?'me':'')+'"><span>'+(i+1)+'. '+h.name+(h.alive?'':' (gone)')+'</span><span>'+h.score.toLocaleString()+'</span></div>').join('')+'</div>'+
+  '<p style="font-size:22px;font-weight:900;color:#fff;margin-top:10px">Score '+total.toLocaleString()+'</p>'+
+  '<p id="saveT" style="min-height:1.3em"></p>'+
+  '<button id="again">Play again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=start;
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(total);try{dispatchEvent(new CustomEvent('p2d:break',{detail:'sink-end'}))}catch(e){}}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'sinkhole',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'sinkhole'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+let devFast=false;
+reset();
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.toggle('Fast hole',()=>devFast,v=>devFast=v);
+ DEV.add('Grow x2',()=>{me.r*=2;$('sz').textContent=Math.round(me.r/19*10)/10});
+ DEV.add('+10000 score',()=>{me.score+=10000;$('sc').textContent=me.score.toLocaleString()});
+ DEV.add('End now',()=>{if(st==='play'){st='over';over()}})};dr();
+window.__sink={get st(){return st},get me(){return me},get items(){return items},start};
+})();
+</script></body></html>

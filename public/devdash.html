@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dev dashboard · play2d</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1022;--card:#161a33;--line:#262c52;--txt:#eef0ff;--dim:#9aa1c9;--acc:#8d5bff;--g:#2fd47c;--y:#ffd23f;--r:#ff4d6d;--b:#3fa9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:700 14px/1.4 Nunito,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(13,16,34,.95);z-index:5;flex-wrap:wrap}
+header h1{margin:0;font:400 26px 'Lilita One',sans-serif;letter-spacing:.5px}header h1 span{color:var(--acc)}
+header a{color:var(--dim);text-decoration:none}.live{display:inline-flex;align-items:center;gap:6px;color:var(--g);font-weight:900;font-size:12px}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--g);animation:pl 1.4s infinite}@keyframes pl{50%{opacity:.25}}
+header .sp{flex:1}
+main{padding:18px 22px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px;max-width:1500px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-width:0}
+.card h2{margin:0 0 10px;font:900 13px Nunito,sans-serif;color:var(--dim);text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.card h2 small{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:800}
+.kpi{grid-column:span 2}.kpi .v{font:400 38px 'Lilita One',sans-serif;line-height:1}.kpi .s{color:var(--dim);font-size:12px;margin-top:6px}
+.w12{grid-column:span 12}.w8{grid-column:span 8}.w6{grid-column:span 6}.w4{grid-column:span 4}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--dim);font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.hot td:first-child{color:var(--g)}
+.bar{height:8px;border-radius:4px;background:var(--acc);min-width:2px}
+.pill{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:900;background:rgba(255,255,255,.08)}
+.pill.pub{background:rgba(63,169,255,.18);color:var(--b)}.pill.priv{background:rgba(141,91,255,.2);color:#c4a8ff}.pill.play{background:rgba(47,212,124,.18);color:var(--g)}
+.ev{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px}.ev time{color:var(--dim);font-size:11px;flex:none;width:62px}
+.ev .t{flex:none;width:58px;font-size:11px;font-weight:900;text-transform:uppercase}.t.signup{color:var(--g)}.t.score{color:var(--y)}.t.party{color:#c4a8ff}.t.error{color:var(--r)}.t.dev{color:var(--b)}
+.scroll{max-height:330px;overflow:auto}
+canvas{width:100%;height:180px;display:block}
+.empty{color:var(--dim);font-size:13px;padding:8px 0}
+form{display:flex;gap:8px;flex-wrap:wrap}input,select{background:#0d1022;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 12px;font:800 14px Nunito,sans-serif}input{flex:1;min-width:200px}
+button{border:0;border-radius:10px;padding:9px 16px;font:900 14px Nunito,sans-serif;cursor:pointer;background:var(--acc);color:#fff}button.gh{background:rgba(255,255,255,.1)}
+.gate{max-width:420px;margin:80px auto;text-align:center}.gate h2{font:400 30px 'Lilita One',sans-serif}
+.meter{height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;margin:4px 0 10px}.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--g),var(--y),var(--r))}
+.row2{display:flex;justify-content:space-between;font-size:13px}.row2 span{color:var(--dim)}
+@media(max-width:1100px){.kpi{grid-column:span 4}.w8,.w6,.w4{grid-column:span 12}}
+@media(max-width:600px){.kpi{grid-column:span 6}main{padding:12px}}
+button.mini{border:1px solid var(--line,#334);background:rgba(255,255,255,.06);color:inherit;border-radius:8px;padding:3px 8px;margin:2px 4px 4px 0;font:800 11px Nunito,system-ui,sans-serif;cursor:pointer}button.mini.warn{border-color:#ff8a3d;color:#ffb27a}button.mini:hover{background:rgba(255,255,255,.14)}tr.rx td{padding-top:0;border-top:0}
+.modb{display:inline-block;margin:4px 6px 0 0;border:0;border-radius:10px;padding:8px 14px;font:900 13px Nunito,system-ui,sans-serif;cursor:pointer;background:#5b7cff;color:#fff}.modb.red{background:#e5484d}.modb.org{background:#ff8a3d}.modb.gr{background:#2f8f4e}
+.modst{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0;font-size:13px}.modst b{font-size:18px;display:block}
+</style>
+</head>
+<body>
+<header><h1>play2d <span>dev</span></h1><span class="live"><i></i>LIVE</span><span id="upd" style="color:var(--dim);font-size:12px"></span><span class="sp"></span><a href="/">← Back to the site</a></header>
+<div id="gate" class="gate" style="display:none"><h2>Admins only</h2><p id="gateT" style="color:var(--dim)">Log in on the games page with an admin account (the "admins" list in config.json), then come back here.</p><p><a href="/" style="color:#c4a8ff">Go to the games page</a></p></div>
+<main id="dash" style="display:none">
+ <div class="card kpi"><h2>Online now</h2><div class="v" id="kOn">–</div><div class="s" id="kOnS"></div></div>
+ <div class="card kpi"><h2>Visitors today</h2><div class="v" id="kUniq">–</div><div class="s" id="kUniqS"></div></div>
+ <div class="card kpi"><h2>Accounts</h2><div class="v" id="kAcc">–</div><div class="s" id="kAccS"></div></div>
+ <div class="card kpi"><h2>Live rooms</h2><div class="v" id="kRooms">–</div><div class="s" id="kRoomsS"></div></div>
+ <div class="card kpi"><h2>Parties</h2><div class="v" id="kPty">–</div><div class="s" id="kPtyS"></div></div>
+ <div class="card kpi"><h2>Total plays</h2><div class="v" id="kPlays">–</div><div class="s" id="kPlaysS"></div></div>
+
+ <div class="card w8"><h2>Players online · last 24 hours <small id="chartS"></small></h2><canvas id="chart"></canvas></div>
+ <div class="card w4"><h2>Server</h2><div id="srv"></div></div>
+
+ <div class="card w6"><h2>Games <small>live players · plays · scores · 👍</small></h2><div class="scroll" style="max-height:460px"><table id="games"></table></div></div>
+ <div class="card w6"><h2>Live rooms</h2><div class="scroll" style="max-height:220px"><table id="rooms"></table></div><h2 style="margin-top:14px">Parties</h2><div class="scroll" style="max-height:180px" id="parties"></div></div>
+
+ <div class="card w4"><h2>Activity</h2><div class="scroll" id="events"></div></div>
+ <div class="card w4"><h2>Last 14 days</h2><div class="scroll"><table id="days"></table></div></div>
+ <div class="card w4"><h2>Newest accounts</h2><div class="scroll"><table id="recent"></table></div></div>
+
+ <div class="card w12"><h2>🛡️ Moderation <small>look up a player, then ban, mute or reset their scores</small></h2>
+  <form id="modF"><input id="modN" maxlength="16" placeholder="Username"><button>Look up</button></form>
+  <div id="modOut" style="margin-top:10px"></div></div>
+ <div class="card w12"><h2>Announcement <small>a banner on every open page</small></h2>
+  <form id="annF"><input id="annT" maxlength="200" placeholder="e.g. New game: Turf Takeover! · Server restart in 5 minutes"><select id="annM"><option value="10">10 min</option><option value="60">1 hour</option><option value="360">6 hours</option><option value="1440">24 hours</option></select><button>Send to everyone</button><button type="button" class="gh" id="annX">Clear</button></form>
+  <p id="annNow" style="color:var(--dim);font-size:12px;margin:8px 0 0"></p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+const api=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify(b||{})}).then(r=>r.json().then(j=>({code:r.status,j})));
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=n=>Number(n||0).toLocaleString('en-US');
+const ago=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<60?s+'s':s<3600?Math.floor(s/60)+'m':s<86400?Math.floor(s/3600)+'h':Math.floor(s/86400)+'d'};
+const dur=s=>{const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+'d ':'')+(d||h?h+'h ':'')+m+'m'};
+const mb=b=>(b/1048576).toFixed(0)+' MB';
+let TITLES={};const KIND={snake:'Snake Online',blocks:'Blockfall Versus',climb:'Sky Climb Online',race:'Turbo Laps',party:'Island Party',turf:'Turf Takeover',slither:'Noodle Arena',storm:'Storm Island',tankr:'Tank Royale',pirate:'Pirate Royale',gemr:'Gem Rush',extract:'Grab & Extract',wobble:'Wobble Royale'};
+const tt=id=>id==='hub'?'Browsing the site':(TITLES[id]||id);
+document.addEventListener('click',async e=>{const b=e.target.closest('button.mini');if(!b)return;const act=b.dataset.act,code=b.dataset.code,name=b.dataset.name;
+ if(!confirm(act==='kick'?'Kick '+name+' from room '+code+'?':act==='end'?'End the match in room '+code+'?':'Close room '+code+' and send everyone back to the menu?'))return;
+ const r=await api('/api/dev/room',{act,code,name});alert(r.j.err||'Done');load()});
+let MODP=null;
+async function modLook(n){const r=await api('/api/dev/player',{name:n});const o=$('modOut');if(r.j.err){o.innerHTML='<p style="color:#ff8fa3">'+esc(r.j.err)+'</p>';return}const p=MODP=r.j;
+ o.innerHTML=`<div class="modst"><div><b>${esc(p.name)}${p.admin?' 🛡️':''}</b>${p.ban?'<span class="pill" style="background:#e5484d">BANNED</span>':''}${p.mute?' <span class="pill" style="background:#ff8a3d">MUTED</span>':''}</div><div><b>${num(p.stats&&p.stats.matches)}</b>matches</div><div><b>${num(p.stats&&p.stats.wins)}</b>wins</div><div><b>${num(p.coins)}</b>coins</div><div><b>${num(p.friends)}</b>friends</div><div><b>${p.since?new Date(p.since).toLocaleDateString():'–'}</b>joined</div></div>`+
+ (p.admin?'<p style="color:var(--dim)">Admins can\'t be banned or muted.</p>':`<button class="modb red" data-m="${p.ban?'unban':'ban'}">${p.ban?'✅ Unban':'⛔ Ban'}</button><button class="modb org" data-m="${p.mute?'unmute':'mute'}">${p.mute?'🔊 Unmute':'🔇 Mute (no comments or party chat)'}</button>`)+
+ `<h2 style="margin-top:12px">Scores <small>${p.scores.length} on the boards</small></h2><div>${p.scores.map(x=>`<button class="mini warn" data-r="${esc(x.board.split(':')[0])}">🗑 ${esc(x.board)} · ${num(x.score)}</button>`).join('')||'<span style="color:var(--dim)">No scores.</span>'}${p.scores.length?'<button class="mini warn" data-r="all">🗑 Reset ALL scores</button>':''}</div>`}
+$('modF').onsubmit=e=>{e.preventDefault();const n=$('modN').value.trim();if(n)modLook(n)};
+$('modOut').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!MODP)return;let body;
+ if(b.dataset.m){const a=b.dataset.m;if(!confirm(a[0].toUpperCase()+a.slice(1)+' '+MODP.name+'?'))return;body={name:MODP.name,act:a}}
+ else if(b.dataset.r){if(!confirm('Remove '+MODP.name+(b.dataset.r==='all'?'\'s scores from every leaderboard?':'\'s '+b.dataset.r+' score?')))return;body={name:MODP.name,act:'reset',game:b.dataset.r}}else return;
+ const r=await api('/api/dev/mod',body);if(r.j.err)alert(r.j.err);modLook(MODP.name)});
+async function load(){
+ const r=await api('/api/dev/stats');
+ if(r.code!==200){$('dash').style.display='none';$('gate').style.display='block';if(r.code!==403)$('gateT').textContent='Could not load stats ('+(r.j.err||r.code)+').';return}
+ $('gate').style.display='none';$('dash').style.display='';draw(r.j)}
+function draw(d){const S=d.social,A=d.accounts,today=S.days[S.days.length-1]||{uniq:0,visits:0,signups:0,peak:0};
+ $('upd').textContent='updated '+new Date(d.now).toLocaleTimeString();
+ $('kOn').textContent=num(S.online);$('kOnS').textContent=S.tabs+' tabs · record '+num(S.peak.n)+(S.peak.at?' ('+new Date(S.peak.at).toLocaleDateString()+')':'');
+ $('kUniq').textContent=num(today.uniq);$('kUniqS').textContent=num(today.visits)+' page views · peak '+num(today.peak)+' at once';
+ $('kAcc').textContent=num(A.total);$('kAccS').textContent='+'+A.today+' today · +'+A.week+' this week · '+A.active7+' active';
+ const rooms=[...d.storm,...d.arcade];const humans=rooms.reduce((a,r)=>a+r.humans,0),bots=rooms.reduce((a,r)=>a+r.bots,0);
+ $('kRooms').textContent=num(rooms.length);$('kRoomsS').textContent=humans+' players · '+bots+' bots';
+ $('kPty').textContent=num(S.parties.length);$('kPtyS').textContent=S.parties.reduce((a,p)=>a+p.members.length,0)+' people in parties';
+ const plays=d.hub.games.reduce((a,g)=>a+g.plays,0);$('kPlays').textContent=num(plays);$('kPlaysS').textContent=num(d.hub.comments)+' comments · '+d.hub.notes+' dev notes';
+ // server
+ const v=d.server,memPct=Math.round((1-v.freemem/v.totalmem)*100),loadPct=Math.min(100,Math.round(v.load[0]/v.cpus*100));
+ $('srv').innerHTML=`<div class="row2"><span>Up for</span><b>${dur(v.uptime)}</b></div><div class="row2"><span>Machine</span><b>${esc(v.host)} · ${v.cpus} cores · Node ${esc(v.node)}</b></div>
+ <div class="row2" style="margin-top:10px"><span>Server process CPU</span><b>${v.cpu}%</b></div><div class="meter"><i style="width:${Math.min(100,v.cpu)}%"></i></div>
+ <div class="row2"><span>Machine load (1 min)</span><b>${v.load[0].toFixed(2)}</b></div><div class="meter"><i style="width:${loadPct}%"></i></div>
+ <div class="row2"><span>Machine memory used</span><b>${memPct}%</b></div><div class="meter"><i style="width:${memPct}%"></i></div>
+ <div class="row2"><span>Server memory</span><b>${mb(v.rss)} (heap ${mb(v.heap)})</b></div><div class="row2"><span>Storm Island sockets</span><b>${d.stormOnline}</b></div>`;
+ // games
+ const live=S.byGame;const G=d.hub.games.slice().sort((a,b)=>(live[b.id]||0)-(live[a.id]||0)||b.plays-a.plays);const mx=Math.max(1,...G.map(g=>g.plays));
+ $('games').innerHTML='<tr><th>Game</th><th class="n">Live</th><th>Plays</th><th class="n">Scores</th><th class="n">👍</th><th class="n">💬</th></tr>'+
+  (live.hub?`<tr class="hot"><td>${tt('hub')}</td><td class="n">${live.hub}</td><td></td><td></td><td></td><td></td></tr>`:'')+
+  G.map(g=>`<tr class="${live[g.id]?'hot':''}"><td>${esc(g.title)}</td><td class="n">${live[g.id]||0}</td><td><div style="display:flex;align-items:center;gap:6px"><div class="bar" style="width:${Math.round(g.plays/mx*90)}px"></div>${num(g.plays)}</div></td><td class="n">${num(g.scores)}</td><td class="n">${g.up}${g.down?' / -'+g.down:''}</td><td class="n">${g.comments}</td></tr>`).join('');
+ // rooms
+ $('rooms').innerHTML=rooms.length?'<tr><th>Game</th><th>Room</th><th>Type</th><th class="n">Players</th><th class="n">Bots</th><th>State</th></tr>'+rooms.map(r=>`<tr><td>${esc(KIND[r.kind]||r.kind)}${r.mode?' · '+esc(r.mode):''}</td><td><b>${esc(r.code)}</b></td><td><span class="pill ${r.pub?'pub':'priv'}">${r.pub?'public':'private'}</span></td><td class="n">${r.humans}</td><td class="n">${r.bots}</td><td><span class="pill ${/play|game|live/.test(r.state)?'play':''}">${esc(r.state)}</span></td></tr><tr class="rx"><td colspan="6">${(r.names||[]).map(n=>`<button class="mini" data-act="kick" data-code="${esc(r.code)}" data-name="${esc(n)}" title="Kick from room">✕ ${esc(n)}</button>`).join('')}${/^(tankr|pirate|gemr|extract|wobble)$/.test(r.kind)&&r.state==='play'?`<button class="mini warn" data-act="end" data-code="${esc(r.code)}">⏹ End match</button>`:''}<button class="mini warn" data-act="close" data-code="${esc(r.code)}">🚪 Close room</button></td></tr>`).join(''):'<tr><td class="empty">No online rooms right now.</td></tr>';
+ $('parties').innerHTML=S.parties.length?S.parties.map(p=>`<div class="ev"><b style="width:52px;flex:none">${esc(p.code)}</b><span>${p.members.map(m=>(m.leader?'👑':'')+esc(m.name)+' <span style="color:var(--dim)">('+(m.on?esc(tt(m.g)):'offline')+')</span>').join(', ')}</span><time style="margin-left:auto;text-align:right">${ago(p.age)}</time></div>`).join(''):'<div class="empty">No parties right now.</div>';
+ // events
+ $('events').innerHTML=S.events.length?S.events.map(e=>`<div class="ev"><time>${new Date(e.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time><span class="t ${esc(e.type)}">${esc(e.type)}</span><span>${esc(e.txt)}</span></div>`).join(''):'<div class="empty">Nothing yet. Signups, new best scores, parties and errors show up here.</div>';
+ // days
+ const D=S.days.slice(-14).reverse();$('days').innerHTML='<tr><th>Day</th><th class="n">Visitors</th><th class="n">Views</th><th class="n">Peak</th><th class="n">New accts</th><th class="n">Bests</th></tr>'+D.map(x=>`<tr><td>${x.d.slice(5)}</td><td class="n">${num(x.uniq)}</td><td class="n">${num(x.visits)}</td><td class="n">${x.peak}</td><td class="n">${x.signups}</td><td class="n">${x.scores}</td></tr>`).join('');
+ $('recent').innerHTML=A.recent.length?'<tr><th>Name</th><th>Joined</th><th class="n">Coins</th></tr>'+A.recent.map(u=>`<tr><td>${esc(u.name)}</td><td>${ago(Date.now()-u.at)} ago</td><td class="n">${num(u.coins)}</td></tr>`).join(''):'<tr><td class="empty">No accounts yet.</td></tr>';
+ $('annNow').textContent=S.ann?'Showing now: "'+S.ann.txt+'" until '+new Date(S.ann.until).toLocaleTimeString():'No announcement is showing.';
+ chart(S.hist,S.online)}
+function chart(h,now){const c=$('chart'),dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);
+ const pts=h.slice();pts.push([Date.now(),now]);const t1=Date.now(),t0=t1-864e5,mx=Math.max(4,...pts.map(p=>p[1]));const top=Math.ceil(mx*1.15/4)*4;
+ const X=t=>36+(t-t0)/(t1-t0)*(W-44),Y=v=>H-22-v/top*(H-34);
+ g.font='700 11px Nunito,sans-serif';g.fillStyle='#9aa1c9';g.strokeStyle='rgba(255,255,255,.06)';
+ for(let i=0;i<=4;i++){const v=Math.round(top*i/4),y=Y(v);g.beginPath();g.moveTo(36,y);g.lineTo(W-8,y);g.stroke();g.fillText(v,4,y+4)}
+ for(let k=0;k<=24;k+=6){const t=t0+k*36e5,x=X(t);g.fillText(k===24?'now':new Date(t).getHours()+':00',x-12,H-6)}
+ if(pts.length<2){g.fillText('Collecting… one point per minute.',W/2-90,H/2);return}
+ const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'rgba(141,91,255,.55)');grd.addColorStop(1,'rgba(141,91,255,0)');
+ g.beginPath();pts.forEach((p,i)=>{const x=X(Math.max(t0,p[0])),y=Y(p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.lineTo(X(pts[pts.length-1][0]),H-22);g.lineTo(X(Math.max(t0,pts[0][0])),H-22);g.closePath();g.fillStyle=grd;g.fill();
+ g.beginPath();pts.forEach((p,i)=>{const x=X(Math.max(t0,p[0])),y=Y(p[1]);i?g.lineTo(x,y):g.moveTo(x,y)});g.strokeStyle='#8d5bff';g.lineWidth=2.5;g.stroke();
+ const last=pts[pts.length-1];g.fillStyle='#2fd47c';g.beginPath();g.arc(X(last[0]),Y(last[1]),4.5,0,7);g.fill();
+ $('chartS').textContent='highest '+Math.max(...pts.map(p=>p[1]))+' at once'}
+$('annF').onsubmit=async e=>{e.preventDefault();const t=$('annT').value.trim();if(!t)return;await api('/api/dev/announce',{txt:t,mins:+$('annM').value});$('annT').value='';load()};
+$('annX').onclick=async()=>{await api('/api/dev/announce',{txt:''});load()};
+fetch('/api/hub/games',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).then(r=>{for(const g of r.games||[])TITLES[g.id]=g.title}).finally(()=>{load();setInterval(load,4000)});
+</script>
+</body>
+</html>

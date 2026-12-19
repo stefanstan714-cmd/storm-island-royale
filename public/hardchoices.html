@@ -1,0 +1,182 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hard Choices · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#120c1e;color:#f2eeff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden}
+body{background:radial-gradient(circle at 50% -10%,#2b1b4a,#0c0714 72%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:7;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(18,10,32,.85);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#page{position:absolute;inset:50px 0 0;overflow-y:auto;padding:12px 14px calc(24px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center}
+#card{max-width:760px;width:100%}
+#qn{text-align:center;font-size:11px;letter-spacing:.16em;opacity:.55;font-weight:900;margin-bottom:8px}
+#q{text-align:center;font:900 clamp(19px,3.6vw,28px)/1.35 Nunito,sans-serif;margin-bottom:18px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:620px){.opts{grid-template-columns:1fr}}
+.opt{position:relative;overflow:hidden;border:2px solid rgba(255,255,255,.14);border-radius:18px;padding:17px 15px;
+ background:rgba(255,255,255,.06);cursor:pointer;font-weight:900;font-size:15px;line-height:1.4;text-align:left;color:#fff;
+ transition:transform .14s cubic-bezier(.34,1.56,.64,1),border-color .15s}
+.opt:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.34)}
+.opt .fill{position:absolute;inset:0;width:0;background:linear-gradient(90deg,rgba(168,99,255,.45),rgba(91,231,255,.3));
+ transition:width .7s cubic-bezier(.2,.8,.3,1);z-index:0}
+.opt .tx,.opt .pc{position:relative;z-index:1}
+.opt .pc{display:block;margin-top:9px;font-size:13px;opacity:0;transition:opacity .4s}
+.opt.rev .pc{opacity:.95}
+.opt.mine{border-color:#ffd23f}
+#next{display:block;margin:18px auto 0;border:0;border-radius:14px;padding:12px 30px;font:900 16px Nunito,sans-serif;
+ background:linear-gradient(180deg,#a863ff,#6a2fc4);color:#fff;cursor:pointer;box-shadow:0 6px 0 #4a1f90;visibility:hidden}
+#ov{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,5,16,.94);overflow:auto}
+#ov.hide{display:none}
+.panel{width:min(540px,95vw);background:rgba(28,18,50,.98);border:2px solid rgba(255,255,255,.14);border-radius:22px;padding:22px;text-align:center}
+.panel h1{margin:0 0 6px;font-size:clamp(26px,7vw,42px);font-weight:900;
+ background:linear-gradient(180deg,#fff,#c9a6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel p{margin:7px 0;opacity:.86;font-size:14px;line-height:1.55}
+.panel button{margin:9px 5px 0;border:0;border-radius:14px;padding:12px 26px;font:900 16px Nunito,sans-serif;
+ background:linear-gradient(180deg,#a863ff,#6a2fc4);color:#fff;cursor:pointer;box-shadow:0 6px 0 #4a1f90}
+.panel button.alt{background:linear-gradient(180deg,#4aa3ff,#1f5fc4);box-shadow:0 6px 0 #16418a}
+#sum{text-align:left;max-height:240px;overflow-y:auto;margin:12px 0;font-size:13px}
+#sum div{padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.05);margin-bottom:4px;font-weight:800;line-height:1.4}
+#sum .rare{background:rgba(255,210,63,.16)}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a>
+ <div class="pill">Choice <b id="pN">1</b>/<b id="pT">20</b></div>
+ <div class="sp"></div>
+ <div class="pill">Rare picks <b id="pR">0</b></div></div>
+<div id="page"><div id="card">
+ <div id="qn"></div>
+ <div id="q"></div>
+ <div class="opts"><button class="opt" id="oa"><span class="fill"></span><span class="tx"></span><span class="pc"></span></button>
+  <button class="opt" id="ob"><span class="fill"></span><span class="tx"></span><span class="pc"></span></button></div>
+ <button id="next">Next →</button>
+</div></div>
+<div id="ov"><div class="panel">
+ <h1>HARD CHOICES</h1>
+ <p>Twenty dilemmas with no good answer. Pick one and find out how many other people picked the same.</p>
+ <p style="font-size:13px;opacity:.75">The percentages are real — everyone who plays is counted. Landing on the unpopular side scores more, because somebody has to.</p>
+ <button id="go">Begin</button>
+</div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const Q=[
+ ['hc1','A runaway tram is heading for five people. You can divert it onto a track with one person who is wearing a helmet, so they might survive.',
+  'Pull the lever','Leave it'],
+ ['hc2','You can end all mosquito-borne disease forever, but every photograph ever taken is deleted.',
+  'End the disease','Keep the photographs'],
+ ['hc3','You may know the exact date of your death, or you may know the exact date of everyone else\u2019s.',
+  'Your own date','Everyone else\u2019s'],
+ ['hc4','Everyone can read your thoughts for one day a year, or you can read everyone\u2019s for one minute a year.',
+  'They read yours','You read theirs'],
+ ['hc5','All music that has ever been recorded is erased, but every person alive gains perfect pitch.',
+  'Erase the music','Keep it as it is'],
+ ['hc6','You can undo one decision from your past, but you will not remember making the swap.',
+  'Undo one thing','Keep every mistake'],
+ ['hc7','Everyone on earth becomes incapable of lying, including you, permanently.',
+  'Nobody can lie','Leave people as they are'],
+ ['hc8','You get £10 million, but a stranger somewhere loses the same amount and you will never learn who.',
+  'Take the money','Refuse it'],
+ ['hc9','Ageing stops at 30 for everyone born from today, but nobody already older than 30 benefits.',
+  'Switch it on','Leave it off'],
+ ['hc10','You can speak every language fluently, but you lose the ability to read.',
+  'Speak everything','Keep reading'],
+ ['hc11','One species goes extinct tomorrow and you choose which, or three random ones go instead.',
+  'You choose one','Let three go at random'],
+ ['hc12','Everybody knows one embarrassing fact about you, or you know one about everybody.',
+  'They know yours','You know theirs'],
+ ['hc13','You can prevent one war that has not started yet, but one natural disaster you could have warned about happens anyway.',
+  'Stop the war','Warn about the disaster'],
+ ['hc14','All work becomes optional, but nothing new is ever invented again.',
+  'Nobody has to work','Keep inventing'],
+ ['hc15','You relive the best day of your life forever, aware each time that it repeats.',
+  'Relive it','Carry on normally'],
+ ['hc16','Every lie you have ever told is revealed, or every secret anyone kept from you is.',
+  'Yours are revealed','Theirs are'],
+ ['hc17','You can save a hundred strangers or one person you love. Nobody will ever know which you chose.',
+  'The hundred strangers','The one person'],
+ ['hc18','Humanity colonises another planet, but Earth is forgotten within three generations.',
+  'Go anyway','Stay and remember'],
+ ['hc19','You can delete one invention from history. Social media, or the internal combustion engine.',
+  'Social media','The engine'],
+ ['hc20','Given the choice, would you want to know whether any of these answers said something true about you?',
+  'Tell me','Leave it alone'],
+];
+$('pT').textContent=Q.length;
+let i=0,picks=[],rare=0,locked=false;
+
+function show(){
+ locked=false;
+ const q=Q[i];
+ $('pN').textContent=i+1;
+ $('qn').textContent='DILEMMA '+(i+1);
+ $('q').textContent=q[1];
+ for(const [el,txt,side] of [[$('oa'),q[2],'a'],[$('ob'),q[3],'b']]){
+  el.className='opt';
+  el.querySelector('.tx').textContent=txt;
+  el.querySelector('.pc').textContent='';
+  el.querySelector('.fill').style.width='0';
+  el.onclick=()=>choose(side)}
+ $('next').style.visibility='hidden'}
+
+function choose(side){
+ if(locked)return;locked=true;
+ picks.push(side);
+ const q=Q[i];
+ const mine=side==='a'?$('oa'):$('ob');
+ mine.classList.add('mine');
+ fetch('/api/poll',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({q:q[0],pick:side})})
+  .then(r=>r.json()).then(d=>reveal(d.a||0,d.b||0,side))
+  .catch(()=>reveal(side==='a'?1:0,side==='b'?1:0,side))}
+
+function reveal(a,b,side){
+ const tot=Math.max(1,a+b);
+ const pa=Math.round(a/tot*100),pb=100-pa;
+ $('oa').classList.add('rev');$('ob').classList.add('rev');
+ $('oa').querySelector('.fill').style.width=pa+'%';
+ $('ob').querySelector('.fill').style.width=pb+'%';
+ $('oa').querySelector('.pc').textContent=pa+'% of players · '+a.toLocaleString();
+ $('ob').querySelector('.pc').textContent=pb+'% of players · '+b.toLocaleString();
+ const myPc=side==='a'?pa:pb;
+ if(myPc<50&&a+b>=6){rare++;$('pR').textContent=rare;
+  if(window.JUICE)JUICE.burst(innerWidth/2,innerHeight*0.4,'#ffd23f',16)}
+ picks[picks.length-1]={side,pc:myPc,q:Q[i][1],txt:side==='a'?Q[i][2]:Q[i][3]};
+ $('next').style.visibility='visible';
+ $('next').textContent=i+1>=Q.length?'See how you did':'Next →'}
+
+$('next').onclick=()=>{i++;if(i>=Q.length)done();else show()};
+function done(){
+ const avg=Math.round(picks.reduce((s,p)=>s+(p.pc||50),0)/picks.length);
+ const score=Math.round((100-avg)*120+rare*260);
+ let verdict='You sit close to the middle of the room.';
+ if(avg<40)verdict='You disagree with almost everyone.';
+ else if(avg<48)verdict='You lean away from the crowd.';
+ else if(avg>62)verdict='You are a very reliable majority.';
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="panel"><h1>YOUR ANSWERS</h1>'+
+  '<p>'+verdict+' On average '+avg+'% of players agreed with you.</p>'+
+  '<div id="sum">'+picks.map((p,n)=>
+   '<div class="'+(p.pc<35?'rare':'')+'">'+(n+1)+'. <b>'+p.txt+'</b> — '+p.pc+'% agreed</div>').join('')+'</div>'+
+  '<p style="font-weight:900;font-size:19px">Score '+score.toLocaleString()+'</p>'+
+  '<p id="saveT" style="min-height:1.2em;font-size:13px"></p>'+
+  '<button id="again">Go again</button><button class="alt" id="hm">More games</button></div>';
+ $('again').onclick=()=>location.reload();
+ $('hm').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score)}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){
+ const el=$('saveT');if(!s)return;
+ if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},
+  body:JSON.stringify({id:'hardchoices',score:s})}).then(r=>r.json()).then(r=>{
+   if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'hardchoices'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=()=>{$('ov').classList.add('hide');show()};
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Skip to the end',()=>{while(i<Q.length-1){picks.push({side:'a',pc:50,q:Q[i][1],txt:Q[i][2]});i++}done()})};dr();
+window.__hc={get i(){return i},get total(){return Q.length},get rare(){return rare},
+ pick(s){choose(s)},next(){$('next').click()},start(){$('go').click()}};
+})();
+</script></body></html>

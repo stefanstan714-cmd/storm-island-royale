@@ -1,0 +1,203 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Craft Lab · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0d1020;color:#eef2ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+body{background:radial-gradient(circle at 50% -10%,#1e2546,#0a0c18 70%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:6;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(14,18,38,.82);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#wrap{position:absolute;inset:48px 0 0;display:flex;gap:10px;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+@media(max-width:860px){#wrap{flex-direction:column}}
+#left{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+#bench{height:168px;flex:none;display:flex;align-items:center;justify-content:center;gap:16px;
+ background:rgba(255,255,255,.05);border:2px dashed rgba(255,255,255,.16);border-radius:18px;position:relative}
+#bench .slot{width:124px;height:84px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+ text-align:center;font-weight:900;font-size:14px;padding:6px;background:rgba(255,255,255,.07);
+ border:2px solid rgba(255,255,255,.14);cursor:pointer;line-height:1.2}
+#bench .slot.full{background:linear-gradient(180deg,#3a4a7a,#222a46)}
+#bench .plus{font:900 26px Nunito,sans-serif;opacity:.6}
+#res{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-weight:900;font-size:14px;min-height:1.2em}
+#res .new{color:#2fd47c}
+#srch{flex:none}
+#srch input{width:100%;background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.14);border-radius:12px;
+ padding:9px 12px;color:#fff;font:800 14px Nunito,sans-serif}
+#items{flex:1;overflow-y:auto;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding:2px}
+#items button{border:1px solid rgba(255,255,255,.14);border-radius:11px;padding:7px 11px;
+ background:rgba(255,255,255,.07);color:#fff;font:800 13px Nunito,sans-serif;cursor:pointer;
+ transition:transform .14s cubic-bezier(.34,1.56,.64,1),background .14s}
+#items button:hover{transform:translateY(-2px);background:rgba(255,255,255,.14)}
+#items button.base{background:linear-gradient(180deg,#3d5bd6,#27399c);border-color:rgba(255,255,255,.26)}
+#items button.mine{box-shadow:inset 0 0 0 1px #2fd47c}
+#side{width:260px;display:flex;flex-direction:column;gap:8px;min-height:0}
+@media(max-width:860px){#side{width:auto;max-height:190px}}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:9px;min-height:0;display:flex;flex-direction:column}
+.card h3{margin:0 0 6px;font-size:11px;letter-spacing:.11em;text-transform:uppercase;opacity:.6;font-weight:900}
+#feed{flex:1;overflow-y:auto;font-size:12px;line-height:1.5}
+#feed div{margin-bottom:3px}
+#feed b{color:#ffd23f}
+#bd div{display:flex;justify-content:space-between;font-size:12px;font-weight:900;padding:3px 6px;border-radius:7px;background:rgba(255,255,255,.05);margin-bottom:3px}
+#ov{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,10,22,.94);overflow:auto}
+#ov.hide{display:none}
+.panel{width:min(520px,95vw);background:rgba(18,22,46,.98);border:2px solid rgba(255,255,255,.14);border-radius:22px;padding:22px;text-align:center}
+.panel h1{margin:0 0 6px;font-size:clamp(28px,8vw,46px);font-weight:900;
+ background:linear-gradient(180deg,#fff,#7fb0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel p{margin:7px 0;opacity:.86;font-size:14px;line-height:1.55}
+.panel button{margin:9px 5px 0;border:0;border-radius:14px;padding:12px 24px;font:900 16px Nunito,sans-serif;
+ background:linear-gradient(180deg,#4aa3ff,#1f5fc4);color:#fff;cursor:pointer;box-shadow:0 6px 0 #16418a}
+.panel button.alt{background:linear-gradient(180deg,#a863ff,#6a2fc4);box-shadow:0 6px 0 #4a1f90}
+.panel input{background:rgba(0,0,0,.4);border:2px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;color:#fff;
+ font:900 16px Nunito,sans-serif;text-align:center;text-transform:uppercase;width:150px;letter-spacing:.2em}
+#crow{display:flex;gap:6px;margin-top:6px}
+#crow input{flex:1;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:7px;color:#fff;font:800 12px Nunito,sans-serif}
+#crow button{border:0;border-radius:10px;padding:7px 12px;font:900 12px Nunito,sans-serif;background:#4aa3ff;color:#fff;cursor:pointer}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a>
+ <div class="pill">Found <b id="pN">6</b></div>
+ <div class="pill" id="pMode">Solo</div>
+ <div class="sp"></div>
+ <div class="pill" id="pRoom" style="display:none">Room <b id="pCode">–</b></div>
+ <div class="pill">Firsts <b id="pF">0</b></div></div>
+<div id="wrap">
+ <div id="left">
+  <div id="bench">
+   <div class="slot" id="s0">pick an item</div>
+   <div class="plus">+</div>
+   <div class="slot" id="s1">pick another</div>
+   <div id="res"></div>
+  </div>
+  <div id="srch"><input id="q" placeholder="Search your discoveries…"></div>
+  <div id="items"></div>
+ </div>
+ <div id="side">
+  <div class="card" style="flex:1"><h3>Discoveries</h3><div id="feed"></div>
+   <div id="crow" style="display:none"><input id="cin" maxlength="160" placeholder="Say something…"><button id="csend">Send</button></div></div>
+  <div class="card" id="bdc" style="display:none;flex:none"><h3>Lab board</h3><div id="bd"></div></div>
+ </div>
+</div>
+<div id="ov"><div class="panel">
+ <h1>CRAFT LAB</h1>
+ <p>Six elements to begin with. Put any two together and see what comes out.</p>
+ <p style="font-size:13px;opacity:.75">The early tree is hand-built, so water and fire really do make steam. Past that the lab keeps composing, and there are over seventeen thousand things to find. In a shared lab everyone's discoveries go on the same board and whoever gets to a thing first is credited with it.</p>
+ <button id="solo">Play solo</button><button class="alt" id="qp">Shared lab</button>
+ <p style="margin-top:10px;font-size:13px;opacity:.7">Got a code?</p>
+ <div><input id="code" placeholder="CODE" maxlength="4"><button id="jn" style="margin-left:5px">Join</button></div>
+ <p id="err" style="color:#ff8fa3;min-height:1.2em"></p>
+</div></div>
+<script src="/js/craft.js"></script>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+let items=new Set(CRAFT.BASE),mine=new Set(),sel=[null,null],ws=null,online=false,code='',firsts=0,filter='',meKey='';
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SAVE='cl_save';
+function load(){try{const d=JSON.parse(localStorage.getItem(SAVE)||'{}');
+ if(d.items)items=new Set(d.items);if(d.mine)mine=new Set(d.mine);firsts=d.firsts||0}catch(e){}}
+function save(){if(online)return;try{localStorage.setItem(SAVE,JSON.stringify({items:[...items],mine:[...mine],firsts}))}catch(e){}}
+
+function render(){
+ $('pN').textContent=items.size;$('pF').textContent=firsts;
+ const box=$('items');box.textContent='';
+ const list=[...items].sort((a,b)=>{
+  const ab=CRAFT.BASE.includes(a),bb=CRAFT.BASE.includes(b);
+  if(ab!==bb)return ab?-1:1;return a.localeCompare(b)});
+ for(const it of list){
+  if(filter&&it.toLowerCase().indexOf(filter)<0)continue;
+  const b=document.createElement('button');
+  b.textContent=it;
+  if(CRAFT.BASE.includes(it))b.classList.add('base');
+  if(mine.has(it))b.classList.add('mine');
+  b.onclick=()=>pick(it);
+  box.appendChild(b)}}
+function pick(it){
+ if(sel[0]===null)sel[0]=it;
+ else if(sel[1]===null){sel[1]=it;setTimeout(mix,140)}
+ else{sel=[it,null]}
+ drawBench()}
+function drawBench(){
+ for(const i of [0,1]){
+  const el=$('s'+i);
+  el.textContent=sel[i]||(i?'pick another':'pick an item');
+  el.classList.toggle('full',!!sel[i]);
+  el.onclick=()=>{sel[i]=null;drawBench()}}}
+function mix(){
+ const [a,b]=sel;
+ if(!a||!b)return;
+ if(online){send({t:'cmix',a,b});sel=[null,null];drawBench();return}
+ const res=CRAFT.combine(a,b);
+ const fresh=!items.has(res);
+ if(fresh){items.add(res);mine.add(res);firsts++;
+  addFeed('<b>You</b> made <b>'+esc(res)+'</b> from '+esc(a)+' + '+esc(b));
+  if(window.JUICE){JUICE.burst(innerWidth/2,innerHeight*0.3,'#2fd47c',22)}}
+ $('res').innerHTML=(fresh?'<span class="new">NEW · ':'<span>')+esc(a)+' + '+esc(b)+' = '+esc(res)+'</span>';
+ sel=[null,null];drawBench();render();save()}
+function addFeed(html){
+ const d=document.createElement('div');d.innerHTML=html;
+ $('feed').appendChild(d);$('feed').scrollTop=$('feed').scrollHeight;
+ while($('feed').children.length>80)$('feed').removeChild($('feed').firstChild)}
+
+/* ---------- online ---------- */
+function send(o){try{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}catch(e){}}
+function connect(then){
+ const pr=location.protocol==='https:'?'wss:':'ws:';
+ ws=new WebSocket(pr+'//'+location.host+'/ws/arcade');
+ ws.onopen=()=>{
+  let nm='';try{nm=JSON.parse(localStorage.getItem('sir_prof')||'{}').nick||''}catch(e){}
+  let tk='';try{tk=localStorage.getItem('sir_tok')||''}catch(e){}
+  send({t:'hi',name:nm,tok:tk});then&&then()};
+ ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}handle(m)};
+ ws.onclose=()=>{if(online)$('res').textContent='Lost the connection.'}}
+function handle(m){
+ if(m.t==='joined'){
+  online=true;code=m.code;meKey=m.me||'';items=new Set(m.items);mine=new Set();firsts=0;
+  $('pCode').textContent=code;$('pRoom').style.display='';$('pMode').textContent='Shared lab';
+  $('bdc').style.display='';$('crow').style.display='';
+  $('feed').textContent='';
+  for(const f of (m.feed||[]))addFeed('<b>'+esc(f.who)+'</b> made <b>'+esc(f.res)+'</b>');
+  $('ov').classList.add('hide');render();drawBench()}
+ else if(m.t==='err')$('err').textContent=m.msg||'Could not join';
+ else if(m.t==='cl'){
+  const bd=$('bd');bd.textContent='';
+  for(const p of (m.players||[])){
+   const d=document.createElement('div');
+   d.innerHTML='<span>'+esc(p.name)+(p.k===meKey?' (you)':'')+'</span><span>'+p.score+'</span>';
+   if(p.k===meKey){d.style.background='rgba(255,210,63,.18)';firsts=p.firsts;$('pF').textContent=firsts}
+   bd.appendChild(d)}}
+ else if(m.t==='cfound'){
+  items.add(m.res);
+  const you=m.byKey&&m.byKey===meKey;
+  if(you){mine.add(m.res);firsts++}
+  addFeed('<b>'+esc(m.who)+'</b> made <b>'+esc(m.res)+'</b> from '+esc(m.a)+' + '+esc(m.b));
+  $('res').innerHTML='<span class="new">NEW · '+esc(m.a)+' + '+esc(m.b)+' = '+esc(m.res)+'</span>';
+  if(you&&window.JUICE)JUICE.burst(innerWidth/2,innerHeight*0.3,'#2fd47c',22);
+  render()}
+ else if(m.t==='cmix'){
+  $('res').innerHTML='<span>'+esc(m.a)+' + '+esc(m.b)+' = '+esc(m.res)+' (already found)</span>'}
+ else if(m.t==='cchat')addFeed('<span style="opacity:.8">'+esc(m.name)+': '+esc(m.m)+'</span>')}
+function myName(){try{return JSON.parse(localStorage.getItem('sir_prof')||'{}').nick||''}catch(e){return''}}
+
+$('q').addEventListener('input',e=>{filter=e.target.value.trim().toLowerCase();render()});
+$('csend').onclick=()=>{const v=$('cin').value.trim();if(!v)return;send({t:'cchat',m:v});$('cin').value=''};
+$('cin').addEventListener('keydown',e=>{if(e.key==='Enter')$('csend').click()});
+$('solo').onclick=()=>{load();online=false;$('ov').classList.add('hide');render();drawBench()};
+$('qp').onclick=()=>{$('err').textContent='';connect(()=>send({t:'quick',g:'craft'}))};
+$('jn').onclick=()=>{const v=$('code').value.trim().toUpperCase();
+ if(v.length<3)return $('err').textContent='Enter the 4-letter code';
+ connect(()=>send({t:'join',code:v}))};
+const qs=new URLSearchParams(location.search);
+if(qs.get('room'))setTimeout(()=>{$('code').value=qs.get('room');$('jn').click()},400);
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Reset solo lab',()=>{items=new Set(CRAFT.BASE);mine=new Set();firsts=0;save();render()});
+ DEV.add('Mix 200 random pairs',()=>{
+  for(let i=0;i<200;i++){const a=[...items],x=a[(Math.random()*a.length)|0],y=a[(Math.random()*a.length)|0];
+   const r=CRAFT.combine(x,y);if(!items.has(r)){items.add(r);mine.add(r);firsts++}}
+  save();render()})};dr();
+render();drawBench();
+window.__craft={get items(){return [...items]},get n(){return items.size},get firsts(){return firsts},
+ get online(){return online},mix(a,b){sel=[a,b];mix()},pick,
+ solo(){$('solo').click()},quick(){$('qp').click()}};
+})();
+</script></body></html>

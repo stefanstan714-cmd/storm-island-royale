@@ -1,0 +1,148 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spend It · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0b1220;color:#eef3ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden}
+body{background:radial-gradient(circle at 50% -10%,#16305a,#070c16 70%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:7;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(10,18,36,.85);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+.sp{flex:1}
+#bank{position:fixed;top:44px;left:0;right:0;z-index:7;text-align:center;padding:6px 10px;
+ background:linear-gradient(180deg,rgba(10,18,36,.96),rgba(10,18,36,.72));backdrop-filter:blur(8px);
+ border-bottom:1px solid rgba(255,255,255,.1)}
+#bank .v{font:900 clamp(26px,6vw,42px)/1 Nunito,sans-serif;color:#2fd47c;letter-spacing:-.02em}
+#bank .v.low{color:#ffd23f}#bank .v.zero{color:#5be7ff}
+#bank .l{font-size:11px;letter-spacing:.14em;opacity:.6;font-weight:900;margin-top:3px}
+#page{position:absolute;inset:118px 0 0;overflow-y:auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(188px,1fr));gap:10px;max-width:1180px;margin:0 auto}
+.it{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px;text-align:center;
+ display:flex;flex-direction:column;gap:7px}
+.it .em{font-size:40px;line-height:1}
+.it .nm{font-weight:900;font-size:14px;line-height:1.25;min-height:2.5em;display:flex;align-items:center;justify-content:center}
+.it .pr{font-weight:900;font-size:14px;color:#ffd23f}
+.it .row{display:flex;gap:6px;align-items:center;justify-content:center}
+.it button{border:0;border-radius:10px;padding:8px 0;font:900 15px Nunito,sans-serif;cursor:pointer;width:46px}
+.it .buy{background:linear-gradient(180deg,#2fd47c,#17864c);color:#fff;box-shadow:0 3px 0 #0f6137}
+.it .sell{background:linear-gradient(180deg,#ff6b6b,#b02a2a);color:#fff;box-shadow:0 3px 0 #7d1b1b}
+.it button:disabled{opacity:.3;box-shadow:none;cursor:default}
+.it .cnt{min-width:46px;font-weight:900;font-size:16px}
+.it.owned{border-color:rgba(47,212,124,.5);background:rgba(47,212,124,.09)}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:7;display:flex;gap:8px;align-items:center;justify-content:center;
+ padding:8px calc(10px + env(safe-area-inset-bottom));background:rgba(8,13,26,.93);border-top:1px solid rgba(255,255,255,.1)}
+#bar button{border:0;border-radius:12px;padding:10px 20px;font:900 14px Nunito,sans-serif;cursor:pointer;
+ background:linear-gradient(180deg,#4aa3ff,#1f5fc4);color:#fff;box-shadow:0 4px 0 #16418a}
+#bar button.alt{background:rgba(255,255,255,.12);box-shadow:none}
+#ov{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(6,10,20,.94);overflow:auto}
+#ov.hide{display:none}
+.panel{width:min(560px,95vw);background:rgba(16,24,48,.98);border:2px solid rgba(255,255,255,.14);border-radius:22px;padding:22px;text-align:center}
+.panel h1{margin:0 0 6px;font-size:clamp(26px,7vw,42px);font-weight:900;
+ background:linear-gradient(180deg,#fff,#7fe3a0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel p{margin:7px 0;opacity:.86;font-size:14px;line-height:1.55}
+.panel button{margin:9px 5px 0;border:0;border-radius:14px;padding:12px 26px;font:900 16px Nunito,sans-serif;
+ background:linear-gradient(180deg,#2fd47c,#17864c);color:#fff;cursor:pointer;box-shadow:0 6px 0 #0f6137}
+.panel button.alt{background:linear-gradient(180deg,#4aa3ff,#1f5fc4);box-shadow:0 6px 0 #16418a}
+#rec{text-align:left;max-height:230px;overflow-y:auto;margin:12px 0;font-size:13px}
+#rec div{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.05);margin-bottom:3px;font-weight:800}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="sp"></div>
+ <div class="pill">Bought <b id="pN">0</b></div></div>
+<div id="bank"><div class="v" id="pBal">$250,000,000,000</div><div class="l">LEFT TO SPEND</div></div>
+<div id="page"><div id="grid"></div></div>
+<div id="bar"><button id="done">Show the receipt</button><button class="alt" id="reset">Start over</button></div>
+<div id="ov"><div class="panel">
+ <h1>SPEND IT</h1>
+ <p>A distant relative you have never met has left you two hundred and fifty billion.</p>
+ <p style="font-size:13px;opacity:.75">The catch in the will: you cannot keep a penny. Spend every last dollar and the estate is settled. Get it to exactly zero and you have done it properly.</p>
+ <button id="go">Open the account</button>
+</div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const START=250000000000;
+const ITEMS=[
+ ['☕','Flat white',4],['🍔','Burger and chips',12],['🎟️','Cinema ticket',15],['📗','Hardback book',24],
+ ['🎧','Decent headphones',180],['🚲','City bike',420],['📱','Flagship phone',1200],['💻','Laptop',2400],
+ ['🛋️','Whole new sofa',3500],['💍','Engagement ring',6500],['🏍️','Motorbike',14000],['🚗','Family car',32000],
+ ['🎓','A degree, paid up front',58000],['🚐','Camper van',85000],['🏎️','Supercar',320000],
+ ['🏠','Three bed house',480000],['⛵','Sailing yacht',1200000],['🖼️','Minor old master',3500000],
+ ['🏢','Apartment block',9000000],['🚁','Helicopter',14000000],['🏝️','Small private island',28000000],
+ ['✈️','Private jet',65000000],['🏰','Actual castle',95000000],['🎡','Funfair, all of it',140000000],
+ ['🏟️','Football stadium',620000000],['🚢','Cruise ship',900000000],['🛰️','Satellite in orbit',1200000000],
+ ['🏙️','City block, downtown',2100000000],['⚽','Premier league club',4500000000],
+ ['🎬','Film studio',8000000000],['🚄','High speed rail line',12000000000],['🏦','Mid-size bank',19000000000],
+ ['🛫','Airline, fleet included',26000000000],['🌋','Dormant volcano, with land',34000000000],
+ ['🚀','Rocket company',48000000000],['🛢️','Oil field',72000000000],
+ ['☀️','Solar farm for a country',96000000000],['🌳','A rainforest, protected',130000000000],
+];
+let bal=START,own=new Array(ITEMS.length).fill(0),spent=0;
+const fmt=n=>'$'+n.toLocaleString('en-US');
+function render(){
+ const el=$('grid');
+ if(!el.children.length){
+  ITEMS.forEach((it,i)=>{
+   const d=document.createElement('div');d.className='it';d.dataset.i=i;
+   d.innerHTML='<div class="em">'+it[0]+'</div><div class="nm">'+it[1]+'</div>'+
+    '<div class="pr">'+fmt(it[2])+'</div>'+
+    '<div class="row"><button class="sell">−</button><span class="cnt">0</span><button class="buy">+</button></div>';
+   d.querySelector('.buy').onclick=()=>buy(i,1);
+   d.querySelector('.sell').onclick=()=>buy(i,-1);
+   d.querySelector('.buy').oncontextmenu=e=>{e.preventDefault();buy(i,10)};
+   el.appendChild(d)})}
+ for(let i=0;i<ITEMS.length;i++){
+  const d=el.children[i];
+  d.querySelector('.cnt').textContent=own[i];
+  d.classList.toggle('owned',own[i]>0);
+  d.querySelector('.buy').disabled=bal<ITEMS[i][2];
+  d.querySelector('.sell').disabled=own[i]<=0}
+ const b=$('pBal');
+ b.textContent=fmt(bal);
+ b.className='v'+(bal===0?' zero':(bal<START*0.08?' low':''));
+ $('pN').textContent=own.reduce((a,n)=>a+n,0)}
+function buy(i,n){
+ const p=ITEMS[i][2];
+ if(n>0){const can=Math.min(n,Math.floor(bal/p));if(can<=0)return;own[i]+=can;bal-=p*can;
+  if(window.JUICE&&bal===0)JUICE.celebrate()}
+ else{const can=Math.min(-n,own[i]);if(can<=0)return;own[i]-=can;bal+=p*can}
+ render()}
+function receipt(){
+ const lines=ITEMS.map((it,i)=>[it,own[i]]).filter(x=>x[1]>0);
+ const total=START-bal;
+ const perfect=bal===0;
+ const score=perfect?100000:Math.max(0,Math.round(100000*(total/START))-Math.min(40000,Math.round(bal/1000000)));
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="panel"><h1>'+(perfect?'ESTATE SETTLED':'THE RECEIPT')+'</h1>'+
+  '<p>'+(perfect?'Every penny gone. The lawyers are satisfied.':'You still have '+fmt(bal)+' left over.')+'</p>'+
+  '<div id="rec">'+(lines.length?lines.map(([it,n])=>
+    '<div><span>'+it[0]+' '+it[1]+(n>1?' ×'+n:'')+'</span><span>'+fmt(it[2]*n)+'</span></div>').join('')
+   :'<div><span>Nothing at all</span><span>$0</span></div>')+'</div>'+
+  '<p style="font-weight:900">Spent '+fmt(total)+'</p>'+
+  '<p style="font-weight:900;font-size:19px">Score '+score.toLocaleString()+'</p>'+
+  '<p id="saveT" style="min-height:1.2em;font-size:13px"></p>'+
+  '<button class="alt" id="back">Keep shopping</button><button id="hm">More games</button></div>';
+ $('back').onclick=()=>$('ov').classList.add('hide');
+ $('hm').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score)}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){
+ const el=$('saveT');if(!s)return;
+ if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},
+  body:JSON.stringify({id:'spendit',score:s})}).then(r=>r.json()).then(r=>{
+   if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'spendit'},'*')}catch(e){}}).catch(()=>{})}
+$('done').onclick=receipt;
+$('reset').onclick=()=>{bal=START;own=own.map(()=>0);render()};
+$('go').onclick=()=>{$('ov').classList.add('hide');render()};
+render();
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Spend it all',()=>{
+  // greedy from the top, then the cheap things settle the remainder exactly
+  for(let i=ITEMS.length-1;i>=0;i--){const n=Math.floor(bal/ITEMS[i][2]);own[i]+=n;bal-=n*ITEMS[i][2]}
+  render()})};dr();
+window.__spend={get bal(){return bal},get own(){return own.slice()},get items(){return ITEMS.length},
+ buy,receipt,start(){$('go').click()}};
+})();
+</script></body></html>

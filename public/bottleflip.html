@@ -1,0 +1,374 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Bottle Flip · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#1b1430;color:#fff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:5;flex-wrap:wrap;pointer-events:none}
+#hud>*{pointer-events:auto}
+#hud a,#hud .pill{background:rgba(14,10,30,.8);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#combo{position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:6;font:900 30px Nunito,sans-serif;
+ color:#ffd23f;text-shadow:0 3px 0 rgba(0,0,0,.5);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+#combo.on{opacity:1;transform:translateX(-50%) scale(1.12)}
+#power{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);
+ width:min(300px,72vw);height:20px;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.22);
+ border-radius:99px;overflow:hidden;z-index:6;display:none}
+#power.on{display:block}
+#power i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fd47c,#ffd23f 55%,#ff5d6c)}
+#tip{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;
+ z-index:6;font-weight:900;font-size:15px;opacity:.9;pointer-events:none;text-shadow:0 2px 6px #000}
+#ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(12,8,26,.93);overflow:auto}
+#ov.hide{display:none}
+.panel{width:min(480px,95vw);background:rgba(28,20,54,.98);border:2px solid rgba(255,255,255,.16);border-radius:22px;padding:22px;text-align:center}
+.panel h1{margin:0 0 6px;font-size:clamp(28px,8vw,46px);font-weight:900;
+ background:linear-gradient(180deg,#fff,#ffb3e6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel p{margin:7px 0;opacity:.86;font-size:14px;line-height:1.55}
+.panel button{margin:9px 5px 0;border:0;border-radius:14px;padding:12px 26px;font:900 16px Nunito,sans-serif;
+ background:linear-gradient(180deg,#ff6bc4,#c0248c);color:#fff;cursor:pointer;box-shadow:0 6px 0 #8b1764}
+.panel button.alt{background:linear-gradient(180deg,#5b8cff,#2a4fc4);box-shadow:0 6px 0 #1d3690}
+.lv{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:12px 0 4px;max-height:168px;overflow-y:auto}
+.lv button{width:44px;height:40px;padding:0;margin:0;border-radius:10px;font-size:14px;
+ background:rgba(255,255,255,.1);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.lv button.done{background:linear-gradient(180deg,#2fd47c,#17864c);box-shadow:0 3px 0 #0f6137}
+.lv button.lock{opacity:.3}
+#modes{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:6px}
+#modes button{border:0;border-radius:10px;padding:7px 11px;font:900 12px Nunito,sans-serif;
+ background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+#modes button.on{background:#ff6bc4}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><a href="/" target="_top">‹ play2d</a>
+ <div class="pill">Level <b id="pLv">1</b></div>
+ <div class="pill">Score <b id="pSc">0</b></div>
+ <div class="pill">Best <b id="pBest">0</b></div>
+ <div class="sp"></div>
+ <div class="pill">Flips <b id="pFl">0</b></div>
+ <div class="pill">Spin <b id="pSp">0.0</b></div></div>
+<div id="combo"></div>
+<div id="power"><i id="pwF"></i></div>
+<div id="tip"></div>
+<div id="modes"><button id="mTouch">Phone</button><button id="mKey">Computer</button></div>
+<div id="ov"><div class="panel" id="menu">
+ <h1>BOTTLE FLIP</h1>
+ <p>Hold to charge, let go to throw. The bottle has to come down standing up.</p>
+ <p style="font-size:13px;opacity:.75">The water inside sloshes as it spins, so a half-full bottle flips completely differently to a nearly empty one. Land it, then land it on the shelf above, then on the stack of books above that. Chain landings and the multiplier climbs.</p>
+ <button id="go">Start flipping</button><button class="alt" id="lvB">Pick a level</button>
+</div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const c=$('c'),g=c.getContext('2d');
+let vw=0,vh=0,dpr=1,st='menu',lvl=0,score=0,best=0,flips=0,chain=0,maxChain=0;
+let bottle=null,charge=0,charging=false,shotFrom=null,platforms=[],goal=null,camY=0,shakeT=0;
+const STAT={land:0,miss:0,lastOff:null,lastTol:null,calls:0};
+let mode=matchMedia('(pointer:coarse)').matches?'touch':'key';
+let done={};try{done=JSON.parse(localStorage.getItem('bf_done')||'{}')}catch(e){}
+try{best=+localStorage.getItem('bf_best')||0}catch(e){}
+const GRAV=1750,W=380,H=640;   // design space; scaled to fit
+let S=1,OX=0,OY=0;
+
+function fit(){
+ dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;
+ c.width=vw*dpr|0;c.height=vh*dpr|0;g.setTransform(dpr,0,0,dpr,0,0);
+ S=Math.min(vw/W,vh/H);OX=(vw-W*S)/2;OY=(vh-H*S)/2}
+addEventListener('resize',fit);fit();
+
+/* ---------- levels ---------- */
+// each level: a list of platforms the bottle must reach in order, built from a seed
+function rnd(s){let x=Math.sin(s*9311.7)*43758.5453;return x-Math.floor(x)}
+function build(n){
+ platforms=[];
+ const steps=Math.min(2+Math.floor(n/4),6);
+ let x=70,y=H-90;
+ platforms.push({x:40,y:H-70,w:110,h:22,kind:'floor'});
+ for(let i=0;i<steps;i++){
+  const r1=rnd(n*7+i*3.1),r2=rnd(n*13+i*5.7),r3=rnd(n*29+i*2.3);
+  const gapX=42+r1*78+Math.min(46,n*1.6);
+  const rise=54+r2*46;
+  x+=gapX*(i%2?-1:1);
+  x=Math.max(26,Math.min(W-120,x));
+  y-=rise;
+  const w=Math.max(52,106-n*1.3-r3*20);
+  const kinds=['table','shelf','books','crate','ledge'];
+  const kind=kinds[Math.floor(r3*kinds.length)];
+  const moving=n>=10&&r1>0.74;
+  platforms.push({x,y,w,h:18,kind,moving,mx:x,amp:moving?(26+r2*34):0,ph:r2*6.28,sp:0.7+r3*0.6})}
+ goal=platforms[platforms.length-1];
+ bottle=null;camY=0;chain=0;setTip()}
+function water(n){return 0.3+rnd(n*31)*0.35}   // how full the bottle is: changes the spin
+
+/* ---------- bottle ---------- */
+function newBottle(p){
+ return{x:p.x+p.w/2,y:p.y-26,vx:0,vy:0,a:0,va:0,
+  w:15,h:40,rest:true,on:p,fill:water(lvl),settle:0,wob:0}}
+function throwIt(pw){
+ if(!bottle||!bottle.rest)return;
+ const b=bottle;b.rest=false;b.on=null;
+ const dir=aimDir();
+ b.vx=dir*(118+pw*148);
+ b.vy=-(432+pw*330);
+ // a fuller bottle resists spin, an empty one whips round
+ // Spin has to sweep through about two and a half whole turns across the power
+ // bar, otherwise every throw lands at roughly the same angle and the game is a
+ // lottery. With this there are two or three powers per level that land upright,
+ // and the water level moves where they are.
+ b.va=(2.8+pw*21.5)*dir*(1.25-b.fill*0.55);
+ flips++;$('pFl').textContent=flips;shotFrom=b.onPrev||null}
+function aimDir(){
+ // throw toward the next platform the bottle has not reached
+ const b=bottle;if(!b)return 1;
+ const nxt=platforms.find(p=>p.y<(b.on?b.on.y:H)-4);
+ if(!nxt)return 1;
+ return (nxt.x+nxt.w/2)>=b.x?1:-1}
+
+function platX(p,t){return p.moving?p.mx+Math.sin(t*p.sp+p.ph)*p.amp:p.x}
+
+function step(dt,t){
+ if(st!=='play')return;
+ const b=bottle;if(!b)return;
+ if(charging){charge=Math.min(1,charge+dt*1.25);$('pwF').style.width=(charge*100)+'%'}
+ if(b.rest){
+  if(b.on){b.x=platX(b.on,t)+b.on.w/2;b.y=b.on.y-26}
+  b.wob*=0.9;return}
+ b.vy+=GRAV*dt;
+ b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.va*dt;
+ // the water damps the spin as it sloshes to the bottom
+ b.va*=(1-dt*(0.55+b.fill*0.9));
+ $('pSp').textContent=(Math.abs(b.a)/6.2832).toFixed(1);
+ if(b.x<12){b.x=12;b.vx=Math.abs(b.vx)*0.55;b.va*=-0.6}
+ if(b.x>W-12){b.x=W-12;b.vx=-Math.abs(b.vx)*0.55;b.va*=-0.6}
+ // land on a platform
+ for(const p of platforms){
+  const px=platX(p,t);
+  if(b.vy<=0)continue;
+  if(b.y>=p.y-24&&b.y<=p.y+16&&b.x>px-6&&b.x<px+p.w+6){
+   land(b,p);return}}
+ if(b.y>H+120)miss()}
+
+function norm(a){a%=6.2832;if(a<0)a+=6.2832;return a}
+function land(b,p){
+ const up=norm(b.a);
+ // A bottle that comes down close to upright rocks and settles, which is what
+ // real ones do; only a badly angled one tips over. The window narrows as the
+ // levels go on. Without this almost every throw failed and it felt like a lottery.
+ const tol=Math.max(0.62,1.05-lvl*0.014);
+ const off=Math.min(up,6.2832-up);
+ STAT.calls++;STAT.lastOff=+off.toFixed(3);STAT.lastTol=+tol.toFixed(3);
+ const upright=window.__bfEasy||off<tol;
+ if(!upright){STAT.miss++;miss();return}
+ b.rest=true;b.on=p;b.a=0;b.va=0;b.vx=0;b.vy=0;b.wob=Math.min(1,0.35+off*1.4);
+ STAT.land++;chain++;maxChain=Math.max(maxChain,chain);
+ const mult=1+Math.min(5,chain-1)*0.5;
+ const gained=Math.round((100+Math.round((H-p.y)/6))*mult);
+ score+=gained;$('pSc').textContent=score;
+ $('combo').textContent=chain>1?('x'+chain.toFixed(0)+'  +'+gained):('+'+gained);
+ $('combo').classList.add('on');setTimeout(()=>$('combo').classList.remove('on'),620);
+ if(window.JUICE){JUICE.burst(OX+(platX(p,0)+p.w/2)*S,OY+p.y*S,'#ffd23f',14)}
+ if(p===goal)win();
+ setTip()}
+function miss(){
+ chain=0;shakeT=0.28;
+ if(window.JUICE)JUICE.shake(6,300);
+ const back=platforms[0];
+ bottle=newBottle(back);
+ setTip()}
+function win(){
+ st='won';
+ done[lvl]=true;try{localStorage.setItem('bf_done',JSON.stringify(done))}catch(e){}
+ score+=400;$('pSc').textContent=score;
+ if(score>best){best=score;try{localStorage.setItem('bf_best',best)}catch(e){}$('pBest').textContent=best}
+ if(window.JUICE)JUICE.celebrate();
+ setTimeout(()=>{
+  $('ov').classList.remove('hide');
+  $('ov').innerHTML='<div class="panel"><h1>LEVEL '+(lvl+1)+' DONE</h1>'+
+   '<p>Score '+score+' · best chain x'+maxChain+'</p>'+
+   '<p id="saveT" style="min-height:1.2em;font-size:13px"></p>'+
+   '<button id="nx">Next level</button><button class="alt" id="rp">Again</button>'+
+   '<button class="alt" id="hm">More games</button></div>';
+  $('nx').onclick=()=>start(Math.min(29,lvl+1));
+  $('rp').onclick=()=>start(lvl);
+  $('hm').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+  submit();},700)}
+
+function setTip(){
+ if(st!=='play'){$('tip').textContent='';return}
+ const b=bottle;
+ if(!b||!b.on){$('tip').textContent='';return}
+ const left=platforms.filter(p=>p.y<b.on.y).length;
+ $('tip').textContent=left?(left+' to go'):'';
+}
+
+/* ---------- drawing ---------- */
+function roundRect(x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+function drawWood(x,y,w,h,c1,c2){
+ g.fillStyle=c1;roundRect(x,y,w,h,4);g.fill();
+ g.fillStyle=c2;
+ for(let i=0;i<w;i+=11){g.fillRect(x+i+2,y+2,1.5,h-4)}
+ g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;roundRect(x,y,w,h,4);g.stroke()}
+function drawPlat(p,t){
+ const x=platX(p,t),y=p.y;
+ g.save();
+ g.fillStyle='rgba(0,0,0,.3)';roundRect(x+3,y+5,p.w,p.h,5);g.fill();
+ if(p.kind==='books'){
+  let bx=x;const cols=['#c0392b','#2980b9','#27ae60','#8e44ad','#d68910'];
+  let i=0;
+  while(bx<x+p.w-5){const bw=Math.min(13+((i*7)%9),x+p.w-bx);
+   g.fillStyle=cols[i%cols.length];g.fillRect(bx,y,bw-2,p.h);
+   g.fillStyle='rgba(255,255,255,.22)';g.fillRect(bx,y,bw-2,3);
+   bx+=bw;i++}
+  g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=2;g.strokeRect(x,y,p.w,p.h);
+ }else if(p.kind==='crate'){
+  drawWood(x,y,p.w,p.h,'#a9743c','#8a5a2b');
+  g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=2;
+  g.beginPath();g.moveTo(x+2,y+2);g.lineTo(x+p.w-2,y+p.h-2);g.moveTo(x+p.w-2,y+2);g.lineTo(x+2,y+p.h-2);g.stroke();
+ }else if(p.kind==='shelf'){
+  drawWood(x,y,p.w,p.h,'#6d4c8f','#56397a');
+ }else if(p.kind==='ledge'){
+  g.fillStyle='#4a5273';roundRect(x,y,p.w,p.h,5);g.fill();
+  g.fillStyle='#5d6790';g.fillRect(x+3,y+3,p.w-6,4);
+  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=2;roundRect(x,y,p.w,p.h,5);g.stroke();
+ }else{
+  drawWood(x,y,p.w,p.h,'#b4793f','#96602e');
+ }
+ if(p===goal){
+  const pu=1+Math.sin(performance.now()/240)*0.1;
+  g.strokeStyle='rgba(255,210,63,.85)';g.lineWidth=3;
+  roundRect(x-5,y-5,p.w+10,p.h+10,8);g.save();g.stroke();g.restore();
+  g.fillStyle='#ffd23f';g.font='900 12px Nunito,sans-serif';g.textAlign='center';
+  g.fillText('★',x+p.w/2,y-11)}
+ g.restore()}
+function drawBottle(b){
+ g.save();
+ g.translate(b.x,b.y);
+ const wob=b.wob?Math.sin(performance.now()/55)*b.wob*0.12:0;
+ g.rotate(b.a+wob);
+ const w=b.w,h=b.h;
+ // shadow
+ g.fillStyle='rgba(0,0,0,.25)';roundRect(-w/2+2,-h+3,w,h,6);g.fill();
+ // glass
+ const grd=g.createLinearGradient(-w/2,0,w/2,0);
+ grd.addColorStop(0,'rgba(190,235,255,.55)');grd.addColorStop(.45,'rgba(240,252,255,.9)');
+ grd.addColorStop(1,'rgba(150,205,235,.5)');
+ g.fillStyle=grd;roundRect(-w/2,-h,w,h,6);g.fill();
+ // water, sitting at the bottom of the bottle
+ const wh=h*b.fill;
+ g.save();roundRect(-w/2,-h,w,h,6);g.clip();
+ g.fillStyle='rgba(70,170,255,.85)';g.fillRect(-w/2,-wh,w,wh);
+ g.fillStyle='rgba(140,215,255,.9)';g.fillRect(-w/2,-wh,w,3);
+ g.restore();
+ // neck and cap
+ g.fillStyle='rgba(235,250,255,.9)';g.fillRect(-4,-h-7,8,8);
+ g.fillStyle='#2fd47c';roundRect(-5.5,-h-12,11,6,2);g.fill();
+ // highlight
+ g.fillStyle='rgba(255,255,255,.5)';g.fillRect(-w/2+3,-h+6,2,h-14);
+ g.strokeStyle='rgba(40,70,110,.5)';g.lineWidth=1.6;roundRect(-w/2,-h,w,h,6);g.stroke();
+ g.restore()}
+
+function draw(t){
+ g.clearRect(0,0,vw,vh);
+ // The room fills the whole viewport, not just the play box, so there are no
+ // dead bars down the sides on a wide screen.
+ const bg=g.createLinearGradient(0,0,0,vh);
+ bg.addColorStop(0,'#3a2b63');bg.addColorStop(1,'#1d1538');
+ g.fillStyle=bg;g.fillRect(0,0,vw,vh);
+ const gs=46*S;
+ g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=2;
+ const off=((camY*S)%gs+gs)%gs;
+ for(let x=OX%gs;x<vw;x+=gs){g.beginPath();g.moveTo(x,0);g.lineTo(x,vh);g.stroke()}
+ for(let y=off;y<vh;y+=gs){g.beginPath();g.moveTo(0,y);g.lineTo(vw,y);g.stroke()}
+ g.fillStyle='rgba(255,255,255,.03)';
+ for(let y=off-gs*2;y<vh;y+=gs*2){g.fillRect(0,y,vw,gs*0.72)}
+ // the play column is a touch lighter so the throwing lane still reads
+ g.fillStyle='rgba(255,255,255,.035)';g.fillRect(OX,0,W*S,vh);
+ g.save();
+ let sx=0,sy=0;
+ if(shakeT>0){sx=(Math.random()-.5)*8*shakeT*3;sy=(Math.random()-.5)*8*shakeT*3}
+ g.translate(OX+sx,OY+camY*S+sy);g.scale(S,S);
+ // wall: panelling and a skirting board, so it reads as a room
+ g.fillStyle='#241a42';g.fillRect(-W,H-46,W*3,46);
+ g.fillStyle='#4b376f';g.fillRect(-W,H-50,W*3,7);
+ for(const p of platforms)drawPlat(p,t);
+ if(bottle)drawBottle(bottle);
+ g.restore()}
+
+/* ---------- loop ---------- */
+let pt=performance.now();
+function loop(now){
+ const dt=Math.min(.033,(now-pt)/1000);pt=now;
+ if(shakeT>0)shakeT=Math.max(0,shakeT-dt);
+ step(dt,now/1000);
+ // keep the bottle in view on tall levels
+ if(bottle){
+  const want=Math.max(0,Math.min(H*0.42,(H*0.62-bottle.y)));
+  camY+=(want-camY)*Math.min(1,dt*5)}
+ draw(now/1000);
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---------- input ---------- */
+function down(){if(st!=='play'||!bottle||!bottle.rest)return;charging=true;charge=0;$('power').classList.add('on')}
+function up(){if(!charging)return;charging=false;$('power').classList.remove('on');throwIt(charge);charge=0}
+addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#ov,#modes'))return;down()});
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{if(e.code==='Space'||e.key===' '){e.preventDefault();down()}});
+addEventListener('keyup',e=>{if(e.code==='Space'||e.key===' '){e.preventDefault();up()}});
+function setMode(m){
+ mode=m;
+ $('mTouch').classList.toggle('on',m==='touch');
+ $('mKey').classList.toggle('on',m==='key');
+ $('tip').dataset.m=m;
+ try{localStorage.setItem('bf_mode',m)}catch(e){}}
+try{const m=localStorage.getItem('bf_mode');if(m)mode=m}catch(e){}
+$('mTouch').onclick=()=>setMode('touch');$('mKey').onclick=()=>setMode('key');
+setMode(mode);
+
+/* ---------- flow ---------- */
+function start(n){
+ lvl=n;score=0;chain=0;maxChain=0;flips=0;
+ $('pLv').textContent=lvl+1;$('pSc').textContent=0;$('pFl').textContent=0;$('pBest').textContent=best;
+ build(lvl);bottle=newBottle(platforms[0]);
+ st='play';$('ov').classList.add('hide');setTip()}
+function levelPicker(){
+ $('ov').classList.remove('hide');
+ let h='<div class="panel"><h1>LEVELS</h1><p>Thirty rooms. They get taller and the shelves start moving.</p><div class="lv">';
+ for(let i=0;i<30;i++)h+='<button class="'+(done[i]?'done':'')+'" data-i="'+i+'">'+(i+1)+'</button>';
+ h+='</div><button class="alt" id="bk">Back</button></div>';
+ $('ov').innerHTML=h;
+ for(const b of document.querySelectorAll('.lv button'))b.onclick=()=>start(+b.dataset.i);
+ $('bk').onclick=()=>menu()}
+function menu(){
+ st='menu';$('ov').classList.remove('hide');
+ $('ov').innerHTML=$('menu')?'':'';
+ location.hash='';
+ $('ov').innerHTML='<div class="panel"><h1>BOTTLE FLIP</h1>'+
+  '<p>Hold to charge, let go to throw. The bottle has to come down standing up.</p>'+
+  '<p style="font-size:13px;opacity:.75">The water inside sloshes as it spins, so a half-full bottle flips completely differently to a nearly empty one. Chain landings and the multiplier climbs.</p>'+
+  '<button id="go2">Start flipping</button><button class="alt" id="lvB2">Pick a level</button></div>';
+ $('go2').onclick=()=>start(0);$('lvB2').onclick=levelPicker}
+$('go').onclick=()=>start(0);
+$('lvB').onclick=levelPicker;
+
+/* ---------- score ---------- */
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(){
+ const el=$('saveT');if(!score||score<=0)return;
+ if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},
+  body:JSON.stringify({id:'bottleflip',score:score})}).then(r=>r.json()).then(r=>{
+   if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'bottleflip'},'*')}catch(e){}}).catch(()=>{})}
+
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Win this level',()=>{if(st==='play'){bottle=newBottle(goal);chain=3;win()}});
+ DEV.add('Next level',()=>start(Math.min(29,lvl+1)));
+ DEV.toggle('Always land upright',()=>window.__bfEasy,v=>window.__bfEasy=v)};dr();
+window.__bottle={get stat(){return STAT},get st(){return st},get lvl(){return lvl},get score(){return score},
+ get chain(){return chain},get bottle(){return bottle},get platforms(){return platforms},
+ start,throwIt,charge(v){charge=v},
+ flip(pw){if(bottle&&bottle.rest)throwIt(pw==null?0.6:pw)}};
+})();
+</script></body></html>

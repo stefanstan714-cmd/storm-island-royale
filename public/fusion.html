@@ -1,0 +1,161 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Fusion · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#141019;color:#f6efe6;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+body{background:radial-gradient(circle at 50% 0%,#3a2a1e,#15110d 72%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(20,14,10,.74);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#wrap{position:absolute;inset:52px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 12px calc(14px + env(safe-area-inset-bottom))}
+#board{position:relative;background:rgba(0,0,0,.3);border-radius:16px;padding:var(--gap);touch-action:none}
+.bgc,.tile{position:absolute;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:900;font-family:'Lilita One',Nunito,sans-serif}
+.bgc{background:rgba(255,255,255,.055)}
+.tile{transition:left .1s ease,top .1s ease;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.tile.pop{animation:pop .16s ease}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.tile.mg{animation:mg .18s ease}
+@keyframes mg{0%{transform:scale(1)}45%{transform:scale(1.2)}100%{transform:scale(1)}}
+#hint{font-size:13px;opacity:.6;font-weight:800}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,7,4,.86)}
+#ov.hide{display:none}
+.card{width:min(440px,94vw);background:rgba(34,24,18,.96);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:22px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#ffb347);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#ffc24d,#f08a1f);color:#2e1a00;cursor:pointer;box-shadow:0 8px 0 #9c5500}
+.card button:active{transform:translateY(3px);box-shadow:0 5px 0 #9c5500}
+.card button.alt{background:linear-gradient(180deg,#9f7bff,#6a42d8);color:#fff;box-shadow:0 8px 0 #3f2690;margin-left:8px}
+.card button.rw{background:linear-gradient(180deg,#ffd45c,#f0a21c);color:#3a2500;box-shadow:0 8px 0 #9a6400}
+.keys{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px;font-size:12px;opacity:.72}
+.keys i{font-style:normal;border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:3px 8px}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">Score <b id="sc">0</b></div><div class="pill">Best tile <b id="bt">2</b></div><div class="sp"></div><div class="pill">Best <b id="hi">0</b></div></div>
+<div id="wrap"><div id="board"></div><div id="hint">Arrow keys / WASD, or swipe</div></div>
+<div id="ov"><div class="card">
+<h1>FUSION</h1>
+<p>Slide the tiles. Two of the same number fuse into one that's twice as big.</p>
+<p style="font-size:13px;opacity:.72">Every move drops a new tile. Fill the board with no moves left and it's over — so keep your biggest tile in a corner.</p>
+<div class="keys"><i>← ↑ → ↓</i><i>WASD</i><i>Swipe on phones</i><i>U undo</i></div>
+<button id="go">Start</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),N=4;
+const COL={2:['#efe4d8','#6b5a49'],4:['#ecd9b8','#6b5a49'],8:['#f3a96a','#fff'],16:['#f28b55','#fff'],32:['#f3705a','#fff'],
+ 64:['#ef5a3c','#fff'],128:['#ecd06a','#fff'],256:['#edc950','#fff'],512:['#ecc440','#fff'],1024:['#edc22e','#fff'],
+ 2048:['#ffd23f','#3a2500'],4096:['#a77bff','#fff'],8192:['#7ad0ff','#13263a']};
+let g=[],score=0,best=+(localStorage.getItem('fu_best')||0),st='menu',prev=null,usedCont=false,cell=0,gap=0;
+$('hi').textContent=best.toLocaleString();
+function layout(){
+ const W=Math.min(innerWidth-28,innerHeight-190,460);
+ gap=Math.max(6,Math.round(W*.026));cell=Math.round((W-gap*(N+1))/N);
+ const b=$('board');b.style.setProperty('--gap',gap+'px');
+ b.style.width=b.style.height=(cell*N+gap*(N+1))+'px';
+ for(const n of b.querySelectorAll('.bgc,.tile'))size(n);
+ render(true)}
+function pos(i){return gap+i*(cell+gap)}
+function size(n){n.style.width=n.style.height=cell+'px';n.style.fontSize=Math.round(cell*.38)+'px';n.style.borderRadius=Math.round(cell*.13)+'px'}
+function build(){
+ const b=$('board');b.textContent='';
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){const d=document.createElement('div');d.className='bgc';
+  d.style.left=pos(c)+'px';d.style.top=pos(r)+'px';size(d);b.appendChild(d)}}
+function blank(){return g.flatMap((row,r)=>row.map((v,c)=>v?null:[r,c])).filter(Boolean)}
+function addTile(){const e=blank();if(!e.length)return;const [r,c]=e[Math.floor(Math.random()*e.length)];
+ g[r][c]={v:Math.random()<.9?2:4,'new':true}}
+function reset(){g=Array.from({length:N},()=>Array(N).fill(null));score=0;prev=null;usedCont=false;
+ addTile();addTile();$('sc').textContent=0;render(true)}
+function render(){
+ if(!g.length)return;
+ const b=$('board');
+ for(const n of b.querySelectorAll('.tile'))n.remove();
+ let top=2;
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=g[r][c];if(!t)continue;
+  top=Math.max(top,t.v);
+  const d=document.createElement('div');d.className='tile'+(t['new']?' pop':'')+(t.mg?' mg':'');
+  const col=COL[t.v]||['#5b4bd6','#fff'];
+  d.style.background=col[0];d.style.color=col[1];
+  d.style.left=pos(c)+'px';d.style.top=pos(r)+'px';
+  d.textContent=t.v;size(d);
+  if(t.v>=1024)d.style.fontSize=Math.round(cell*.27)+'px';else if(t.v>=128)d.style.fontSize=Math.round(cell*.32)+'px';
+  t['new']=false;t.mg=false;b.appendChild(d)}
+ $('bt').textContent=top}
+function slide(dir){ // 0 left 1 up 2 right 3 down
+ const before=JSON.stringify(g.map(r=>r.map(t=>t&&t.v)));
+ const snap={g:g.map(r=>r.map(t=>t&&{v:t.v})),score};
+ const get=(i,j)=>{const [r,c]=map(i,j);return g[r][c]},set=(i,j,v)=>{const [r,c]=map(i,j);g[r][c]=v};
+ function map(i,j){ // i = line, j = position along the line
+  if(dir===0)return [i,j];if(dir===2)return [i,N-1-j];
+  if(dir===1)return [j,i];return [N-1-j,i]}
+ let gained=0;
+ for(let i=0;i<N;i++){
+  const line=[];for(let j=0;j<N;j++){const t=get(i,j);if(t)line.push(t)}
+  const out=[];
+  for(let k=0;k<line.length;k++){
+   if(k+1<line.length&&line[k].v===line[k+1].v){
+    const v=line[k].v*2;out.push({v,mg:true});gained+=v;k++}
+   else out.push(line[k])}
+  for(let j=0;j<N;j++)set(i,j,out[j]||null)}
+ if(JSON.stringify(g.map(r=>r.map(t=>t&&t.v)))===before)return false;
+ prev=snap;score+=gained;$('sc').textContent=score.toLocaleString();
+ addTile();render();
+ if(!canMove())setTimeout(over,260);
+ return true}
+function canMove(){
+ if(blank().length)return true;
+ for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+  const v=g[r][c].v;
+  if(c+1<N&&g[r][c+1].v===v)return true;
+  if(r+1<N&&g[r+1][c].v===v)return true}
+ return false}
+addEventListener('keydown',e=>{
+ if(st!=='play')return;
+ const k=e.key.toLowerCase();
+ const d={arrowleft:0,a:0,arrowup:1,w:1,arrowright:2,d:2,arrowdown:3,s:3}[k];
+ if(d!==undefined){e.preventDefault();slide(d)}
+ else if(k==='u')undo()});
+let t0=null;
+$('board').addEventListener('touchstart',e=>{t0={x:e.touches[0].clientX,y:e.touches[0].clientY};e.preventDefault()},{passive:false});
+$('board').addEventListener('touchend',e=>{if(!t0||st!=='play')return;const t=e.changedTouches[0];
+ const dx=t.clientX-t0.x,dy=t.clientY-t0.y;t0=null;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+ slide(Math.abs(dx)>Math.abs(dy)?(dx>0?2:0):(dy>0?3:1))});
+function undo(){if(!prev)return;g=prev.g.map(r=>r.map(t=>t&&{v:t.v}));score=prev.score;prev=null;
+ $('sc').textContent=score.toLocaleString();render()}
+function start(){reset();st='play';$('ov').classList.add('hide')}
+function over(){
+ st='over';
+ if(score>best){best=score;localStorage.setItem('fu_best',String(best));$('hi').textContent=best.toLocaleString()}
+ let top=2;for(const row of g)for(const t of row)if(t)top=Math.max(top,t.v);
+ const canCont=!usedCont&&score>500;
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>NO MOVES</h1>'+
+  '<p>Your biggest tile was <b style="color:#ffd23f">'+top+'</b>.</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p>'+
+  '<p style="font-size:13px;opacity:.7">Best '+best.toLocaleString()+'</p><p id="saveT" style="min-height:1.3em"></p>'+
+  (canCont?'<button class="rw" id="cont">▶ Watch an ad to clear 4 tiles</button><br>':'')+
+  '<button id="again">Play again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=start;
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ if(canCont)$('cont').onclick=()=>{usedCont=true;const give=()=>{
+   const all=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(g[r][c])all.push([r,c,g[r][c].v]);
+   all.sort((a,b)=>a[2]-b[2]);for(const [r,c] of all.slice(0,4))g[r][c]=null;
+   st='play';render();$('ov').classList.add('hide')};
+  if(window.P2D_ADS&&P2D_ADS.reward)P2D_ADS.reward({name:'fusion-clear',label:'Clear 4 tiles'},give);else give()};
+ submit(score);try{dispatchEvent(new CustomEvent('p2d:break',{detail:'fusion-end'}))}catch(e){}}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'fusion',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'fusion'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+addEventListener('resize',layout);
+build();reset();layout();
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Undo last move',undo);
+ DEV.add('Double every tile',()=>{for(const row of g)for(const t of row)if(t)t.v*=2;render()});
+ DEV.add('Clear the board',()=>{g=Array.from({length:N},()=>Array(N).fill(null));addTile();addTile();render()})};dr();
+window.__fusion={get st(){return st},get score(){return score},get grid(){return g},start,slide};
+})();
+</script></body></html>

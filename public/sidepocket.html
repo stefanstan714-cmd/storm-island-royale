@@ -1,0 +1,335 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Side Pocket · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0a1410;color:#eafff2;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;pointer-events:none;flex-wrap:wrap}
+#hud a,#hud .pill{pointer-events:auto;background:rgba(6,16,12,.78);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 30%,#1b4a33,#06120c 72%);overflow:auto}
+#ov.hide{display:none}
+.card{width:min(460px,95vw);background:rgba(8,22,16,.96);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:20px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#6ee07a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.card button{margin-top:12px;border:0;border-radius:12px;padding:12px 26px;font:900 16px Nunito,sans-serif;background:linear-gradient(180deg,#7ced92,#2aa84f);color:#06240f;cursor:pointer;box-shadow:0 7px 0 #156b2f}
+.card button:active{transform:translateY(3px);box-shadow:0 4px 0 #156b2f}
+.card button.alt{background:linear-gradient(180deg,#6f8dff,#4255d8);color:#fff;box-shadow:0 7px 0 #2a3480;margin-left:6px}
+.row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.row button{margin:0;padding:8px 14px;font-size:13px;background:rgba(255,255,255,.1);color:#fff;box-shadow:none;border:2px solid transparent}
+.row button.on{border-color:#6ee07a;background:rgba(110,224,122,.2)}
+.lab{font-size:12px;opacity:.6;font-weight:900;letter-spacing:.1em;text-transform:uppercase;margin-top:8px}
+#msg{position:fixed;left:0;right:0;top:48%;text-align:center;font:900 clamp(20px,5vw,34px) Nunito,sans-serif;z-index:4;pointer-events:none;opacity:0;transition:opacity .2s;text-shadow:0 3px 0 rgba(0,0,0,.5)}
+#msg.on{opacity:1}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill" id="turnP">Your shot</div><div class="pill" id="grpP">Open table</div><div class="sp"></div><div class="pill">Potted <b id="pt">0</b></div></div>
+<div id="msg"></div>
+<div id="ov"><div class="card" id="menu">
+<h1>SIDE POCKET</h1>
+<p>Eight-ball. Drag back from the cue ball to aim and set power, let go to shoot.</p>
+<p style="font-size:13px;opacity:.72">The first ball you pot sets whether you're on solids or stripes. Sink all of yours, then the eight. Pot the eight early and you lose on the spot.</p>
+<div class="lab">Players</div><div class="row" id="pl"></div>
+<div class="lab">CPU difficulty</div><div class="row" id="df"></div>
+<button id="go">Break</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d');
+let vw,vh,dpr=Math.min(2,devicePixelRatio||1);
+const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>v<a?a:v>b?b:v,TAU=Math.PI*2;
+let W,H,OX,OY,BR,POCK;
+function layout(){
+ const m=14,availW=vw-m*2,availH=vh-152;
+ const ar=0.52;                       // portrait table
+ W=Math.min(availW,availH*ar);H=W/ar;
+ if(H>availH){H=availH;W=H*ar}
+ OX=(vw-W)/2;OY=66+(availH-H)/2;
+ BR=W*.032;POCK=BR*1.95}
+function rs(){vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px';layout()}
+rs();addEventListener('resize',rs);
+const COL=['#fff','#ffd23f','#2b6fd0','#d9433f','#8e44ad','#e67e22','#2aa84f','#8b2e2e','#1a1a1a'];
+let balls=[],turn=0,group=[null,null],st='menu',aim=null,players=1,diff=1,potted=0,msgT=0,msg='',shotBy=0,firstHit=null,pottedThis=[],scratch=false,winner=null,aiT=0;
+function opt(id,vals,cur,set){const e=$(id);e.textContent='';
+ for(const v of vals){const b=document.createElement('button');b.textContent=v[0];b.className=cur()===v[1]?'on':'';
+  b.onclick=()=>{set(v[1]);menu()};e.appendChild(b)}}
+function menu(){
+ opt('pl',[['1 player',1],['2 players',2]],()=>players,v=>players=v);
+ opt('df',[['Easy',0],['Normal',1],['Hard',2]],()=>diff,v=>diff=v);
+ $('df').style.opacity=players===2?'.35':'1'}
+menu();
+function pockets(){return[[0,0],[0,H/2],[0,H],[W,0],[W,H/2],[W,H]]}
+function reset(){
+ balls=[];
+ balls.push({x:W/2,y:H*.75,vx:0,vy:0,n:0,in:false});
+ const order=[1,9,2,10,8,3,11,4,12,5,13,6,14,7,15];
+ let i=0;
+ const topY=H*.26,dx=BR*2.02,dy=BR*1.78;
+ for(let row=0;row<5;row++)for(let c=0;c<=row;c++){
+  const n=order[i++];
+  balls.push({x:W/2-row*dx/2+c*dx,y:topY-row*dy,vx:0,vy:0,n,in:false})}
+ turn=0;group=[null,null];potted=0;winner=null;
+ $('pt').textContent=0;upd()}
+function upd(){
+ $('turnP').textContent=players===2?(turn===0?'Blue to shoot':'Red to shoot'):(turn===0?'Your shot':'CPU shooting');
+ const g=group[turn];
+ $('grpP').textContent=g==null?'Open table':(g==='s'?'You: solids':'You: stripes')}
+function say(t){msg=t;msgT=1.8;$('msg').textContent=t;$('msg').classList.add('on')}
+const moving=()=>balls.some(b=>!b.in&&(Math.abs(b.vx)>2||Math.abs(b.vy)>2));
+function mine(n){ // does ball n belong to the player to move
+ const g=group[turn];
+ if(n===8)return false;
+ if(g==null)return true;
+ return g==='s'?n<8:n>8}
+function allIn(g){
+ for(const b of balls){if(b.in||b.n===0||b.n===8)continue;
+  if(g==='s'&&b.n<8)return false;if(g==='t'&&b.n>8)return false}
+ return true}
+function shoot(ang,pw){
+ if(!isFinite(ang)||!isFinite(pw))return;
+ const cue=balls[0];
+ cue.vx=Math.cos(ang)*pw*W*3.1;cue.vy=Math.sin(ang)*pw*W*3.1;
+ shotBy=turn;firstHit=null;pottedThis=[];scratch=false;st='roll'}
+function endShot(){
+ const cue=balls[0];
+ let keep=false,foul=false;
+ if(scratch)foul=true;
+ if(!firstHit)foul=true;
+ else{const g=group[shotBy];
+  if(g!=null){const legal=g==='s'?(firstHit<8):(firstHit>8);
+   if(!legal&&!(firstHit===8&&allIn(g)))foul=true}}
+ // assign groups on the first legal pot
+ if(group[shotBy]==null){
+  const real=pottedThis.filter(n=>n!==8&&n!==0);
+  if(real.length){
+   const g=real[0]<8?'s':'t';
+   group[shotBy]=g;group[1-shotBy]=g==='s'?'t':'s'}}
+ if(pottedThis.includes(8)){
+  const g=group[shotBy];
+  const ok=g!=null&&allIn(g)&&!scratch;
+  winner=ok?shotBy:1-shotBy;
+  st='over';setTimeout(over,900);return}
+ const g=group[shotBy];
+ const good=pottedThis.some(n=>n!==0&&n!==8&&(g==null||(g==='s'?n<8:n>8)));
+ keep=good&&!foul;
+ if(scratch){
+  cue.in=false;cue.x=W/2;cue.y=H*.75;cue.vx=cue.vy=0;
+  // nudge out of any overlap
+  for(let i=0;i<40;i++){let hit=false;
+   for(const b of balls)if(b!==cue&&!b.in&&Math.hypot(b.x-cue.x,b.y-cue.y)<BR*2.2){cue.y+=BR*.8;hit=true}
+   if(!hit)break}
+  say('Scratch')}
+ else if(foul)say('Foul');
+ if(!keep)turn=1-turn;
+ st='play';upd();
+ if(players===1&&turn===1)aiT=.8}
+function step(dt){
+ if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').classList.remove('on')}
+ if(st==='play'&&players===1&&turn===1){
+  aiT-=dt;if(aiT<=0)aiShoot();return}
+ if(st!=='roll')return;
+ const sub=4,h=dt/sub;
+ for(let s=0;s<sub;s++){
+  for(const b of balls){
+   if(b.in)continue;
+   b.x+=b.vx*h;b.y+=b.vy*h;
+   const f=Math.pow(.19,h);b.vx*=f;b.vy*=f;
+   if(Math.hypot(b.vx,b.vy)<2){b.vx=0;b.vy=0}
+   if(b.x<BR){b.x=BR;b.vx=Math.abs(b.vx)*.88}
+   if(b.x>W-BR){b.x=W-BR;b.vx=-Math.abs(b.vx)*.88}
+   if(b.y<BR){b.y=BR;b.vy=Math.abs(b.vy)*.88}
+   if(b.y>H-BR){b.y=H-BR;b.vy=-Math.abs(b.vy)*.88}}
+  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+   const a=balls[i],b=balls[j];
+   if(a.in||b.in)continue;
+   const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+   if(d>=BR*2||d===0)continue;
+   const ux=dx/d,uy=dy/d,p=(BR*2-d)/2;
+   a.x-=ux*p;a.y-=uy*p;b.x+=ux*p;b.y+=uy*p;
+   const va=a.vx*ux+a.vy*uy,vb=b.vx*ux+b.vy*uy;
+   const diffv=vb-va;
+   a.vx+=ux*diffv;a.vy+=uy*diffv;b.vx-=ux*diffv;b.vy-=uy*diffv;
+   if((a.n===0||b.n===0)&&firstHit===null)firstHit=a.n===0?b.n:a.n}
+  for(const b of balls){
+   if(b.in)continue;
+   for(const [px,py] of pockets())
+    if(Math.hypot(b.x-px,b.y-py)<POCK){
+     b.in=true;b.vx=b.vy=0;pottedThis.push(b.n);
+     if(b.n===0)scratch=true;else{potted++;$('pt').textContent=potted}
+     break}}}
+ if(!moving())endShot()}
+function aiShoot(){
+ const cue=balls[0];
+ const lv=[{err:.14,pw:.55},{err:.07,pw:.7},{err:.025,pw:.8}][diff];
+ let best=null,bs=-1;
+ for(const b of balls){
+  if(b.in||b.n===0)continue;
+  const g=group[1];
+  if(g!=null){if(b.n===8&&!allIn(g))continue;if(b.n!==8&&(g==='s'?b.n>8:b.n<8))continue}
+  else if(b.n===8)continue;
+  for(const [px,py] of pockets()){
+   const a1=Math.atan2(py-b.y,px-b.x);
+   const gx=b.x-Math.cos(a1)*BR*2,gy=b.y-Math.sin(a1)*BR*2;
+   const a2=Math.atan2(gy-cue.y,gx-cue.x);
+   let diff=Math.abs(((a1-a2+Math.PI*3)%TAU)-Math.PI);
+   const d=Math.hypot(px-b.x,py-b.y)+Math.hypot(gx-cue.x,gy-cue.y);
+   const sc=(Math.PI-diff)*3-d/W;
+   if(sc>bs){bs=sc;best={ang:a2,d}}}}
+ if(!best){const a=Math.atan2(H/2-cue.y,W/2-cue.x);shoot(a+R(-.4,.4),.6);return}
+ shoot(best.ang+R(-lv.err,lv.err),cl(lv.pw+best.d/W*.18,.3,1))}
+function toW(cx,cy){return[(cx-OX),(cy-OY)]}
+cv.addEventListener('pointerdown',e=>{
+ if(st!=='play')return;if(players===1&&turn===1)return;
+ const [wx,wy]=toW(e.clientX,e.clientY);
+ const cue=balls[0];
+ if(Math.hypot(wx-cue.x,wy-cue.y)>W*.3)return;
+ aim={x:wx,y:wy}});
+addEventListener('pointermove',e=>{if(aim){const [wx,wy]=toW(e.clientX,e.clientY);aim.x=wx;aim.y=wy}});
+addEventListener('pointerup',()=>{
+ if(!aim)return;
+ const cue=balls[0];
+ const dx=cue.x-aim.x,dy=cue.y-aim.y,d=Math.hypot(dx,dy);
+ aim=null;
+ if(d<10)return;
+ shoot(Math.atan2(dy,dx),cl(d/(W*.42),.08,1))});
+function draw(){
+ const g=x;g.setTransform(dpr,0,0,dpr,0,0);
+ g.fillStyle='#06120c';g.fillRect(0,0,vw,vh);
+ g.save();g.translate(OX,OY);
+ const fr=BR*1.5;
+ // cabinet and rails: real wood, with a shadow under the whole table
+ g.fillStyle='rgba(0,0,0,.55)';g.beginPath();g.roundRect(-fr-6,-fr-2,W+fr*2+12,H+fr*2+16,fr);g.fill();
+ g.fillStyle=window.ART?ART.wood(g,'#5b3a21','#2a1708'):'#5b3a21';
+ g.beginPath();g.roundRect(-fr,-fr,W+fr*2,H+fr*2,fr);g.fill();
+ g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=2;g.stroke();
+ g.fillStyle=window.ART?ART.wood(g,'#8a5730','#3a2210'):'#784c2a';
+ g.beginPath();g.roundRect(-fr*.6,-fr*.6,W+fr*1.2,H+fr*1.2,fr*.7);g.fill();
+ // lit top edge of the rail, so it reads as a raised cushion
+ g.strokeStyle='rgba(255,220,170,.22)';g.lineWidth=2.5;
+ g.beginPath();g.roundRect(-fr*.6,-fr*.6,W+fr*1.2,H+fr*1.2,fr*.7);g.stroke();
+ const tg=g.createLinearGradient(0,0,0,H);tg.addColorStop(0,'#1f7a46');tg.addColorStop(.5,'#2a8f52');tg.addColorStop(1,'#1f7a46');
+ g.fillStyle=tg;g.fillRect(0,0,W,H);
+ if(window.ART){
+  // felt nap plus the shadow the cushions cast onto the cloth
+  g.fillStyle=ART.grain(g,0.055);g.fillRect(0,0,W,H);
+  const edge=22;
+  let eg=g.createLinearGradient(0,0,0,edge);
+  eg.addColorStop(0,'rgba(0,0,0,.34)');eg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=eg;g.fillRect(0,0,W,edge);
+  eg=g.createLinearGradient(0,H,0,H-edge);
+  eg.addColorStop(0,'rgba(0,0,0,.34)');eg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=eg;g.fillRect(0,H-edge,W,edge);
+  eg=g.createLinearGradient(0,0,edge,0);
+  eg.addColorStop(0,'rgba(0,0,0,.34)');eg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=eg;g.fillRect(0,0,edge,H);
+  eg=g.createLinearGradient(W,0,W-edge,0);
+  eg.addColorStop(0,'rgba(0,0,0,.34)');eg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=eg;g.fillRect(W-edge,0,edge,H);
+  // overhead lamp pool on the cloth
+  const lamp=g.createRadialGradient(W/2,H*0.42,10,W/2,H*0.46,W*0.95);
+  lamp.addColorStop(0,'rgba(255,250,220,.13)');lamp.addColorStop(1,'rgba(0,0,0,.26)');
+  g.fillStyle=lamp;g.fillRect(0,0,W,H)}
+ g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1.5;
+ g.beginPath();g.moveTo(0,H*.75);g.lineTo(W,H*.75);g.stroke();
+ for(const [px,py] of pockets()){
+  // a pocket you can see into: dark throat with a lit leather rim
+  if(window.ART){
+   const pg2=g.createRadialGradient(px,py-POCK*0.25,1,px,py,POCK);
+   pg2.addColorStop(0,'#000');pg2.addColorStop(.72,'#07140d');pg2.addColorStop(1,'#123021');
+   g.fillStyle=pg2}
+  else g.fillStyle='#07140d';
+  g.beginPath();g.arc(px,py,POCK,0,TAU);g.fill();
+  g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=3;g.stroke();
+  if(window.ART){
+   g.strokeStyle='rgba(255,220,170,.22)';g.lineWidth=2;
+   g.beginPath();g.arc(px,py,POCK+2.5,0,TAU);g.stroke()}}
+ for(const b of balls){
+  if(b.in)continue;
+  g.fillStyle='rgba(0,0,0,.33)';g.beginPath();g.ellipse(b.x+2,b.y+3,BR,BR*.9,0,0,TAU);g.fill();
+  const c=b.n===0?'#ffffff':COL[b.n>8?b.n-8:b.n];
+  const bg=g.createRadialGradient(b.x-BR*.33,b.y-BR*.36,BR*.1,b.x,b.y,BR);
+  bg.addColorStop(0,'#fff');bg.addColorStop(.3,c);bg.addColorStop(1,'rgba(0,0,0,.5)');
+  g.fillStyle=bg;g.beginPath();g.arc(b.x,b.y,BR,0,TAU);g.fill();
+  if(b.n>8){g.fillStyle='#fff';g.beginPath();
+   g.ellipse(b.x,b.y,BR,BR*.42,0,0,TAU);g.fill();
+   g.fillStyle=c;g.globalAlpha=.0;g.globalAlpha=1}
+  if(b.n>0){
+   g.fillStyle='#fff';g.beginPath();g.arc(b.x,b.y,BR*.42,0,TAU);g.fill();
+   g.fillStyle='#111';g.font='900 '+Math.round(BR*.62)+'px Nunito,sans-serif';
+   g.textAlign='center';g.textBaseline='middle';g.fillText(String(b.n),b.x,b.y+1);
+   g.textAlign='left';g.textBaseline='alphabetic'}
+  g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=1;g.beginPath();g.arc(b.x,b.y,BR,0,TAU);g.stroke()}
+ // aim guide
+ if(aim&&st==='play'){
+  const cue=balls[0];
+  const dx=cue.x-aim.x,dy=cue.y-aim.y,d=Math.hypot(dx,dy);
+  if(d>6){
+   const ang=Math.atan2(dy,dx),ux=Math.cos(ang),uy=Math.sin(ang);
+   // trace to first contact
+   let t=0,hit=null;
+   for(t=BR;t<W*2.2;t+=BR*.4){
+    const tx=cue.x+ux*t,ty=cue.y+uy*t;
+    if(tx<BR||tx>W-BR||ty<BR||ty>H-BR)break;
+    for(const b of balls){if(b.in||b.n===0)continue;
+     if(Math.hypot(b.x-tx,b.y-ty)<BR*2){hit={b,tx,ty};break}}
+    if(hit)break}
+   const ex=cue.x+ux*t,ey=cue.y+uy*t;
+   g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=2;g.setLineDash([7,8]);
+   g.beginPath();g.moveTo(cue.x,cue.y);g.lineTo(ex,ey);g.stroke();g.setLineDash([]);
+   g.strokeStyle='rgba(255,255,255,.4)';g.lineWidth=1.5;
+   g.beginPath();g.arc(ex,ey,BR,0,TAU);g.stroke();
+   if(hit){const a2=Math.atan2(hit.b.y-ey,hit.b.x-ex);
+    g.strokeStyle='rgba(255,210,63,.75)';g.lineWidth=2.5;
+    g.beginPath();g.moveTo(hit.b.x,hit.b.y);g.lineTo(hit.b.x+Math.cos(a2)*BR*5,hit.b.y+Math.sin(a2)*BR*5);g.stroke()}
+   const pw=cl(d/(W*.42),0,1);
+   g.fillStyle='rgba(0,0,0,.45)';g.beginPath();g.roundRect(cue.x-W*.13,cue.y+BR*2.2,W*.26,8,4);g.fill();
+   g.fillStyle=pw>.8?'#ff5f5f':pw>.5?'#ffd23f':'#6ee07a';
+   g.beginPath();g.roundRect(cue.x-W*.13+1,cue.y+BR*2.2+1,(W*.26-2)*pw,6,3);g.fill();
+   // cue stick
+   g.strokeStyle='#c9a06a';g.lineWidth=BR*.42;g.lineCap='round';
+   g.beginPath();g.moveTo(cue.x-ux*(BR*1.4+pw*BR*3),cue.y-uy*(BR*1.4+pw*BR*3));
+   g.lineTo(cue.x-ux*(BR*9+pw*BR*3),cue.y-uy*(BR*9+pw*BR*3));g.stroke()}}
+ // potted rail
+ const sol=balls.filter(b=>b.in&&b.n>0&&b.n<8).length,str=balls.filter(b=>b.in&&b.n>8).length;
+ g.fillStyle='rgba(255,255,255,.65)';g.font='800 '+Math.round(W*.038)+'px Nunito,sans-serif';
+ g.fillText('solids '+sol+'/7',6,H+fr*1.9);
+ g.textAlign='right';g.fillText('stripes '+str+'/7',W-6,H+fr*1.9);g.textAlign='left';
+ g.restore()}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function start(){layout();reset();st='play';$('ov').classList.add('hide');
+ setTimeout(()=>{if(st==='play'){const cue=balls[0];shoot(Math.atan2(-1,R(-.08,.08)),.92)}},400)}
+function over(){
+ const won=winner===0;
+ const score=players===1?Math.max(0,(won?1600:0)+potted*130+[0,150,320][diff]*(won?1:0)):0;
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>'+(players===2?(winner===0?'BLUE WINS':'RED WINS'):(won?'YOU WIN':'CPU WINS'))+'</h1>'+
+  '<p>'+potted+' balls off the table.</p>'+
+  (players===1?'<p style="font-size:22px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p><p id="saveT" style="min-height:1.3em"></p>':'')+
+  '<button id="again">Rack again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=start;
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ if(players===1&&score>0)submit(score);
+ try{dispatchEvent(new CustomEvent('p2d:break',{detail:'pool-end'}))}catch(e){}}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'sidepocket',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'sidepocket'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+layout();reset();
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Pot one of mine',()=>{const g=group[0];
+  const b=balls.find(b=>!b.in&&b.n!==0&&b.n!==8&&(g==null||(g==='s'?b.n<8:b.n>8)));
+  if(b){b.in=true;potted++;$('pt').textContent=potted}});
+ DEV.add('Clear my balls',()=>{const g=group[0]||'s';
+  for(const b of balls)if(!b.in&&b.n!==0&&b.n!==8&&(g==='s'?b.n<8:b.n>8))b.in=true;
+  group[0]=g;group[1]=g==='s'?'t':'s';upd()});
+ DEV.add('Stop the balls',()=>{for(const b of balls){b.vx=0;b.vy=0}})};dr();
+window.__pool={get st(){return st},get balls(){return balls},get turn(){return turn},get potted(){return potted},start,shoot,
+ get moving(){return moving()}};
+})();
+</script></body></html>

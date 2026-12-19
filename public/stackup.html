@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Stack Up · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0a1020;color:#eef2ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;pointer-events:none;flex-wrap:wrap}
+#hud a,#hud .pill{pointer-events:auto;background:rgba(8,12,28,.74);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 30%,#1b2a52,#070b16 72%)}
+#ov.hide{display:none}
+.card{width:min(430px,94vw);background:rgba(10,16,34,.95);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:22px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#7ed0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#7ed0ff,#2b7fd0);color:#04202e;cursor:pointer;box-shadow:0 8px 0 #14547f}
+.card button:active{transform:translateY(3px);box-shadow:0 5px 0 #14547f}
+.card button.alt{background:linear-gradient(180deg,#9f7bff,#6a42d8);color:#fff;box-shadow:0 8px 0 #3f2690;margin-left:8px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">Height <b id="h">0</b></div><div class="pill">Combo <b id="cb">0</b></div><div class="sp"></div><div class="pill">Best <b id="hi">0</b></div></div>
+<div id="ov"><div class="card">
+<h1>STACK UP</h1>
+<p>A block swings past. Tap to drop it. Whatever hangs over the edge gets sliced off and the next block is that bit narrower.</p>
+<p style="font-size:13px;opacity:.72">Land one dead centre and you keep the full width — do it twice in a row and the tower starts growing back.</p>
+<button id="go">Start stacking</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d');
+let vw,vh,dpr=Math.min(2,devicePixelRatio||1);
+function rs(){vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px'}
+rs();addEventListener('resize',rs);
+const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>v<a?a:v>b?b:v;
+const BH=26;
+let tower=[],cur=null,chips=[],cam=0,camT=0,score=0,combo=0,st='menu',best=+(localStorage.getItem('su_best')||0),flash=0,perfectFx=0;
+$('hi').textContent=best;
+const hue=i=>`hsl(${(i*9+200)%360} 70% ${52+Math.sin(i*.35)*8}%)`;
+function reset(){
+ const w=Math.min(vw*.52,230);
+ tower=[{x:vw/2-w/2,w,y:0}];
+ cam=0;camT=0;score=0;combo=0;chips=[];flash=0;perfectFx=0;
+ next();ui()}
+function ui(){$('h').textContent=score;$('cb').textContent=combo;}
+function baseY(){return vh-120}
+function yOf(i){return baseY()-i*BH+cam}
+function next(){
+ const top=tower[tower.length-1];
+ const dir=Math.random()<.5?-1:1;
+ const sp=200+Math.min(360,score*7);
+ cur={x:dir<0?vw+top.w:-top.w,w:top.w,v:dir*sp*-1,dir}
+ cur.x=dir<0?vw+10:-top.w-10;cur.v=(dir<0?-1:1)*sp}
+function drop(){
+ if(st!=='play'||!cur)return;
+ const top=tower[tower.length-1];
+ const l=Math.max(cur.x,top.x),r=Math.min(cur.x+cur.w,top.x+top.w);
+ const ov=r-l;
+ if(ov<=0){
+  chips.push({x:cur.x,y:yOf(tower.length),w:cur.w,vy:-60,vx:cur.v*.2,rot:0,c:hue(tower.length)});
+  st='over';setTimeout(over,700);return}
+ const off=Math.abs((cur.x+cur.w/2)-(top.x+top.w/2));
+ const perfect=off<6;
+ if(perfect){
+  combo++;perfectFx=.5;
+  // reward: grow back a little
+  const grow=Math.min(14,2+combo);
+  const nw=Math.min(cur.w+grow,Math.min(vw*.52,230));
+  tower.push({x:top.x+top.w/2-nw/2,w:nw});
+  score+=10+combo*5}
+ else{
+  combo=0;
+  // slice the overhang
+  if(cur.x<l)chips.push({x:cur.x,y:yOf(tower.length),w:l-cur.x,vy:-40,vx:-90,rot:0,c:hue(tower.length)});
+  if(cur.x+cur.w>r)chips.push({x:r,y:yOf(tower.length),w:cur.x+cur.w-r,vy:-40,vx:90,rot:0,c:hue(tower.length)});
+  tower.push({x:l,w:ov});score+=10}
+ if(tower[tower.length-1].w<9){st='over';setTimeout(over,600);return}
+ camT+=BH;ui();next()}
+cv.addEventListener('pointerdown',e=>{if(st==='play')drop()});
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(st==='play')drop()}});
+function step(dt){
+ if(st==='play'&&cur){
+  cur.x+=cur.v*dt;
+  const top=tower[tower.length-1];
+  if(cur.v>0&&cur.x>vw+6){cur.v*=-1}
+  if(cur.v<0&&cur.x+cur.w<-6){cur.v*=-1}}
+ cam+=(camT-cam)*Math.min(1,dt*9);
+ for(const c of chips){c.vy+=1500*dt;c.y+=c.vy*dt;c.x+=c.vx*dt;c.rot+=dt*3}
+ chips=chips.filter(c=>c.y<vh+200);
+ if(flash>0)flash=Math.max(0,flash-dt*2);
+ if(perfectFx>0)perfectFx=Math.max(0,perfectFx-dt*2)}
+
+// A stacked block, drawn as an object rather than a coloured rectangle:
+// contact shadow, lit top face, banded sides, rivets and a dark outline.
+function blockFace(g,bx,by,bw,bh,col,i){
+ g.save();
+ g.fillStyle='rgba(0,0,0,.34)';
+ g.beginPath();g.roundRect(bx+4,by+5,bw,bh,5);g.fill();
+ if(window.ART){
+  ART.panel(g,bx,by,bw,bh,5,col,'rgba(0,0,0,.5)','rgba(0,0,0,.5)',bh*0.3);
+  g.save();g.beginPath();g.roundRect(bx,by,bw,bh,5);g.clip();
+  g.fillStyle=ART.grain(g,0.05);g.fillRect(bx,by,bw,bh);
+  g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=1.4;
+  for(let k=bx+13;k<bx+bw-6;k+=16){g.beginPath();g.moveTo(k,by+2);g.lineTo(k,by+bh-2);g.stroke()}
+  g.restore();
+  g.fillStyle='rgba(255,255,255,.5)';
+  for(const rx of [bx+6,bx+bw-8]){g.beginPath();g.arc(rx,by+bh/2,1.8,0,6.2832);g.fill()}
+ }else{
+  const gr=g.createLinearGradient(0,by,0,by+bh);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(0,0,0,.45)');
+  g.fillStyle=gr;g.beginPath();g.roundRect(bx,by,bw,bh,5);g.fill();
+  g.fillStyle='rgba(255,255,255,.22)';g.fillRect(bx+3,by+2,Math.max(0,bw-6),3)}
+ g.restore()}
+function draw(){
+ const g=x;g.setTransform(dpr,0,0,dpr,0,0);
+ const t=Math.min(1,score/90);
+ const bg=g.createLinearGradient(0,0,0,vh);
+ bg.addColorStop(0,`hsl(${215+t*90} 45% ${12+t*8}%)`);bg.addColorStop(1,`hsl(${228+t*60} 50% ${5+t*4}%)`);
+ g.fillStyle=bg;g.fillRect(0,0,vw,vh);
+ if(window.ART){
+  // night sky with depth: three parallax star layers, a moon, and a city
+  // skyline that scrolls as the tower climbs
+  ART.stars(g,vw,vh,cam*0.004,7,3);
+  const mx=vw*0.78,my=vh*0.16-cam*0.02;
+  ART.glow(g,mx,my,74,'rgba(255,245,215,0.5)');
+  g.fillStyle='#fff6dc';g.beginPath();g.arc(mx,my,26,0,6.2832);g.fill();
+  g.fillStyle='rgba(0,0,0,.10)';g.beginPath();g.arc(mx-8,my-6,6,0,6.2832);
+  g.arc(mx+9,my+5,4.5,0,6.2832);g.arc(mx+2,my+12,3.5,0,6.2832);g.fill();
+  const sky=vh*0.74+cam*0.05;
+  for(let L=0;L<3;L++){
+   const col=['rgba(14,18,40,.55)','rgba(10,13,32,.75)','rgba(6,8,22,.92)'][L];
+   const bw=[46,34,26][L],bo=[0,17,9][L],sc=[0.06,0.1,0.16][L];
+   g.fillStyle=col;
+   for(let bx=-bo;bx<vw+bw;bx+=bw){
+    const seed=Math.sin((bx+L*97)*12.9898)*43758.5453;
+    const hgt=(Math.abs(seed)%1)*(70+L*46)+28+L*18;
+    const yy=sky+L*vh*0.07-cam*sc*0.5;
+    g.fillRect(bx,yy-hgt,bw-5,hgt+vh);
+    if(L>0){g.fillStyle='rgba(255,214,120,.5)';
+     for(let wy=yy-hgt+9;wy<yy-6;wy+=13)
+      for(let wx=bx+5;wx<bx+bw-9;wx+=10)
+       if((Math.abs(Math.sin((wx*7.3+wy*3.1)))%1)>0.62)g.fillRect(wx,wy,3.5,5);
+     g.fillStyle=col}}}
+  ART.toplight(g,vw,vh,'rgba(190,215,255,',0.07);
+ }else{
+  for(let i=0;i<40;i++){const sx=(i*149)%vw,sy=((i*83)%vh+cam*.2)%vh;
+   g.globalAlpha=.35;g.fillStyle='#cfe0ff';g.fillRect(sx,sy,1.6,1.6)}
+  g.globalAlpha=1;}
+ const n=tower.length;
+ for(let i=Math.max(0,n-Math.ceil(vh/BH)-2);i<n;i++){
+  const b=tower[i],y=yOf(i);
+  if(y<-BH||y>vh+BH)continue;
+  blockFace(g,b.x,y,b.w,BH,hue(i),i)}
+ if(cur&&st==='play'){
+  const y=yOf(n);
+  blockFace(g,cur.x,y,cur.w,BH,hue(n),n);
+  const top=tower[n-1];
+  g.strokeStyle='rgba(255,255,255,.14)';g.setLineDash([4,6]);g.lineWidth=1.5;
+  g.beginPath();g.moveTo(top.x,0);g.lineTo(top.x,vh);g.moveTo(top.x+top.w,0);g.lineTo(top.x+top.w,vh);g.stroke();g.setLineDash([])}
+ for(const c of chips){g.save();g.translate(c.x+c.w/2,c.y+BH/2);g.rotate(c.rot);
+  g.fillStyle=c.c;g.globalAlpha=.9;g.beginPath();g.roundRect(-c.w/2,-BH/2,c.w,BH,4);g.fill();g.restore();g.globalAlpha=1}
+ if(perfectFx>0){g.fillStyle='rgba(255,210,63,'+perfectFx+')';g.font='900 '+Math.round(26+combo*2)+'px Nunito,sans-serif';
+  g.textAlign='center';g.fillText(combo>1?'PERFECT ×'+combo:'PERFECT!',vw/2,yOf(tower.length-1)-18);g.textAlign='left'}
+ g.fillStyle='rgba(255,255,255,.07)';g.fillRect(0,baseY()+cam+BH,vw,vh);
+ if(window.ART){g.fillStyle=ART.grain(g,0.028);g.fillRect(0,0,vw,vh);ART.vignette(g,vw,vh,0.4)}}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function start(){reset();st='play';$('ov').classList.add('hide')}
+function over(){
+ if(score>best){best=score;localStorage.setItem('su_best',String(best));$('hi').textContent=best}
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>TIMBER</h1>'+
+  '<p>You stacked <b style="color:#fff">'+tower.length+'</b> blocks high.</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">Score '+score+'</p>'+
+  '<p style="font-size:13px;opacity:.7">Best '+best+'</p><p id="saveT" style="min-height:1.3em"></p>'+
+  '<button id="again">Again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=start;
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score);try{dispatchEvent(new CustomEvent('p2d:break',{detail:'stack-end'}))}catch(e){}}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'stackup',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best);
+   try{window.parent.postMessage({t:'scores',id:'stackup'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+reset();st='menu';
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Perfect drop',()=>{if(st==='play'&&cur){const t=tower[tower.length-1];cur.x=t.x;drop()}});
+ DEV.add('Widen the top',()=>{const t=tower[tower.length-1];t.w=Math.min(vw*.52,230);t.x=vw/2-t.w/2});
+ DEV.add('+20 height',()=>{score+=20;ui()})};dr();
+window.__stack={get st(){return st},get score(){return score},get tower(){return tower},get cur(){return cur},start,drop};
+})();
+</script></body></html>

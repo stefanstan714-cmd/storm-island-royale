@@ -1,0 +1,268 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Crate Crisis · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#120f1c;color:#f0ecff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+body{background:radial-gradient(circle at 50% 0%,#2e2544,#100d18 72%)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;pointer-events:none;flex-wrap:wrap}
+#hud a,#hud .pill{pointer-events:auto;background:rgba(16,12,28,.76);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:8px calc(8px + env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom))}
+#bar button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:11px;padding:9px 14px;color:#fff;font:900 13px Nunito,sans-serif;cursor:pointer}
+#bar button:active{background:rgba(255,255,255,.2)}
+#pad{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(58px + env(safe-area-inset-bottom));z-index:3;display:none;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:4px}
+#pad.on{display:grid}
+#pad button{background:rgba(16,12,28,.6);border:2px solid rgba(255,255,255,.22);border-radius:12px;color:#fff;font:900 20px Nunito,sans-serif;touch-action:none}
+#pad .sp{visibility:hidden}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,8,18,.88)}
+#ov.hide{display:none}
+.card{width:min(440px,94vw);background:rgba(24,18,40,.96);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:22px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#c9a6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#c9a6ff,#7a4fd6);color:#1a0e33;cursor:pointer;box-shadow:0 8px 0 #472a85}
+.card button:active{transform:translateY(3px);box-shadow:0 5px 0 #472a85}
+.card button.alt{background:linear-gradient(180deg,#6f8dff,#4255d8);color:#fff;box-shadow:0 8px 0 #2a3480;margin-left:8px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">Room <b id="lv">1</b>/40</div><div class="pill">Moves <b id="mv">0</b></div><div class="pill">Best <b id="bs">–</b></div><div class="sp"></div><div class="pill">Total <b id="tt">0</b></div></div>
+<div id="pad"><button class="sp"></button><button data-d="u">▲</button><button class="sp"></button><button data-d="l">◀</button><button class="sp"></button><button data-d="r">▶</button><button class="sp"></button><button data-d="d">▼</button><button class="sp"></button></div>
+<div id="bar"><button id="undo">↶ Undo</button><button id="rst">↻ Restart</button><button id="prev">‹ Prev</button><button id="nextb">Next ›</button></div>
+<div id="ov"><div class="card">
+<h1>CRATE CRISIS</h1>
+<p>Push every crate onto a marker. You can push but never pull — shove one into a corner and the room is finished, even if it doesn't look like it yet.</p>
+<p style="font-size:13px;opacity:.72">Forty rooms. Undo is unlimited, so experiment. Your best move count for each room is kept.</p>
+<button id="go">Start</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d');
+let vw,vh,dpr=Math.min(2,devicePixelRatio||1);
+function rs(){vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px'}
+rs();addEventListener('resize',rs);
+// # wall, . floor, $ crate, * crate on goal, @ player, + player on goal, space outside
+const L=[
+"  ####\n###  #\n#.@$ #\n### $#\n#.##$#\n# # . ##\n#$ *$$.#\n#   .  #\n########",
+"####\n#. #\n#  ###\n#*@  #\n#  $ #\n#  ###\n####",
+"  ####\n###  ####\n#     $ #\n# #  #$ #\n# . .#@ #\n#########",
+"#####\n#   #\n# # #\n#.$.#\n#$@$#\n#.$.#\n# # #\n#   #\n#####",
+"########\n#      #\n# .$.  #\n# $@$  #\n# .$.  #\n#      #\n########",
+" #####\n##   #\n#  $ #\n# #$ #\n#.. @#\n######",
+"#######\n#..   #\n#..$$@#\n#..$  #\n#     #\n#######",
+"#####\n#   ##\n# $$ #\n# .. #\n#  @ #\n######",
+"########\n#  #   #\n#  $.  #\n#@ $.  #\n#  #   #\n########",
+"######\n#    #\n# ## #\n# $. #\n# $. #\n#  @ #\n######",
+"########\n#......#\n# $$$$ #\n#  @   #\n########",
+" ####\n##  ##\n# $$ #\n# .. #\n# @  #\n######",
+"#######\n#  .  #\n# $#$ #\n# . . #\n#  @  #\n# $#$ #\n#  .  #\n#######",
+"########\n#   #  #\n# $ $  #\n#. .  @#\n#   #  #\n########",
+"#########\n#  ...  #\n# $$$   #\n#   @   #\n#########",
+"######\n#  . #\n# $# #\n# @$ #\n# .  #\n######",
+"########\n#.     #\n# #$## #\n# # @# #\n# #$## #\n#.     #\n########",
+" #####\n##   ##\n# $.$ #\n#  @  #\n# $.$ #\n##   ##\n #####",
+"#######\n#     #\n# ### #\n# .$. #\n# $@$ #\n# .$. #\n#     #\n#######",
+"########\n#      #\n# $$$. #\n# ..@  #\n#      #\n########",
+"#######\n#  #  #\n# $.$ #\n#  @  #\n# $.$ #\n#  #  #\n#######",
+"########\n#....  #\n#$$$$ @#\n#      #\n########",
+" ######\n##    #\n# $ # #\n# .$. #\n# @   #\n#######",
+"#########\n#   #   #\n# $ # $ #\n# . @ . #\n#       #\n#########",
+"#######\n#..   #\n#..$$ #\n#  @  #\n#  $  #\n#  .  #\n#######",
+"########\n#  @   #\n# $##$ #\n# .  . #\n#  $.  #\n########",
+"######\n#    #\n#.$@ #\n# $# #\n# .  #\n######",
+"#########\n#.......#\n# $$$$$ #\n#   @   #\n#########",
+"#######\n#  .  #\n# #$# #\n#. $ .#\n# #@# #\n#  $  #\n#  .  #\n#######",
+"########\n#   .  #\n# $$$  #\n# . .@ #\n#      #\n########",
+" #####\n##   #\n# $$ #\n# ## #\n# .. #\n#  @ #\n######",
+"#########\n#  ...  #\n# #$$$# #\n#   @   #\n#########",
+"#######\n#.    #\n# $## #\n# @$. #\n#  $  #\n#  .  #\n#######",
+"########\n#      #\n# .$$. #\n#  @@  #\n# .$$. #\n#      #\n########",
+"#######\n#..#..#\n# $ $ #\n#  @  #\n# $ $ #\n#..#..#\n#######",
+"########\n#  #   #\n#  $.  #\n#@ $.  #\n#  $.  #\n#  #   #\n########",
+" ######\n##    #\n# $$$ #\n# ... #\n#  @  #\n#######",
+"#########\n#   #   #\n# $ $ $ #\n# . . . #\n#   @   #\n#########",
+"########\n#......#\n#.$$$$.#\n#  @   #\n########",
+"##########\n#   ..   #\n# $$  $$ #\n#   ..   #\n#    @   #\n##########",
+];
+let g=[],gw=0,gh=0,px=0,py=0,moves=0,lvl=0,st='menu',hist=[],total=0,bests={},winT=0,anim=[];
+try{bests=JSON.parse(localStorage.getItem('cc_best')||'{}')}catch(e){bests={}}
+function parse(n){
+ const rows=L[n].split('\n');
+ gh=rows.length;gw=Math.max(...rows.map(r=>r.length));
+ g=[];
+ for(let y=0;y<gh;y++){
+  const row=[];
+  for(let xx=0;xx<gw;xx++){
+   const ch=rows[y][xx]||' ';
+   if(ch==='@'){px=xx;py=y;row.push({f:1,c:0,t:0})}
+   else if(ch==='+'){px=xx;py=y;row.push({f:1,c:0,t:1})}
+   else if(ch==='#')row.push({f:0,c:0,t:0});
+   else if(ch==='$')row.push({f:1,c:1,t:0});
+   else if(ch==='*')row.push({f:1,c:1,t:1});
+   else if(ch==='.')row.push({f:1,c:0,t:1});
+   else row.push({f:0,c:0,t:0,out:1})}
+  g.push(row)}
+ moves=0;hist=[];winT=0;anim=[];ui()}
+function ui(){
+ $('lv').textContent=lvl+1;$('mv').textContent=moves;
+ $('bs').textContent=bests[lvl]!=null?bests[lvl]:'–';
+ total=Object.values(bests).reduce((a,b)=>a+b,0);$('tt').textContent=total}
+const at=(xx,yy)=>(g[yy]&&g[yy][xx])||{f:0,c:0,t:0};
+function done(){for(const row of g)for(const c of row)if(c.t&&!c.c)return false;return true}
+function move(dx,dy){
+ if(st!=='play'||winT>0)return;
+ const nx=px+dx,ny=py+dy,a=at(nx,ny);
+ if(!a.f)return;
+ if(a.c){
+  const b=at(nx+dx,ny+dy);
+  if(!b.f||b.c)return;
+  hist.push({px,py,crates:g.map(r=>r.map(c=>c.c))});
+  a.c=0;b.c=1;
+  anim.push({x:nx,y:ny,tx:nx+dx,ty:ny+dy,t:0,crate:true})}
+ else hist.push({px,py,crates:g.map(r=>r.map(c=>c.c))});
+ anim.push({x:px,y:py,tx:nx,ty:ny,t:0});
+ px=nx;py=ny;moves++;ui();
+ if(done()){
+  winT=1.2;
+  if(bests[lvl]==null||moves<bests[lvl]){bests[lvl]=moves;localStorage.setItem('cc_best',JSON.stringify(bests))}
+  ui();
+  setTimeout(()=>{if(lvl+1>=L.length)finish();else{lvl++;parse(lvl)}},1250)}}
+function undo(){
+ if(!hist.length||winT>0)return;
+ const h=hist.pop();px=h.px;py=h.py;
+ for(let y=0;y<gh;y++)for(let xx=0;xx<gw;xx++)g[y][xx].c=h.crates[y][xx];
+ moves=Math.max(0,moves-1);anim=[];ui()}
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+ if(k==='arrowup'||k==='w')move(0,-1);else if(k==='arrowdown'||k==='s')move(0,1);
+ else if(k==='arrowleft'||k==='a')move(-1,0);else if(k==='arrowright'||k==='d')move(1,0);
+ else if(k==='u'||k==='z')undo();else if(k==='r')parse(lvl)});
+for(const b of document.querySelectorAll('#pad button[data-d]')){
+ const d={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]}[b.dataset.d];
+ const go=e=>{e.preventDefault();move(d[0],d[1])};
+ b.addEventListener('touchstart',go,{passive:false});b.onclick=()=>move(d[0],d[1])}
+$('undo').onclick=undo;$('rst').onclick=()=>parse(lvl);
+$('prev').onclick=()=>{if(lvl>0){lvl--;parse(lvl)}};
+$('nextb').onclick=()=>{if(lvl<L.length-1){lvl++;parse(lvl)}};
+let t0=null;
+cv.addEventListener('touchstart',e=>{t0={x:e.touches[0].clientX,y:e.touches[0].clientY};e.preventDefault()},{passive:false});
+cv.addEventListener('touchend',e=>{if(!t0)return;const t=e.changedTouches[0];
+ const dx=t.clientX-t0.x,dy=t.clientY-t0.y;t0=null;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;
+ if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1,0);else move(0,dy>0?1:-1)});
+if(matchMedia('(pointer:coarse)').matches)$('pad').classList.add('on');
+function draw(){
+ const gx=x;gx.setTransform(dpr,0,0,dpr,0,0);
+ gx.clearRect(0,0,vw,vh);
+ if(!g.length)return;
+ const pad=matchMedia('(pointer:coarse)').matches?210:120;
+ const S=Math.floor(Math.min((vw-30)/gw,(vh-pad)/gh));
+ const OX=(vw-S*gw)/2,OY=56+((vh-pad)-S*gh)/2;
+ for(const a of anim){a.t=Math.min(1,a.t+.22)}
+ anim=anim.filter(a=>a.t<1);
+ for(let y=0;y<gh;y++)for(let xx=0;xx<gw;xx++){
+  const c=g[y][xx],X=OX+xx*S,Y=OY+y*S;
+  if(c.out)continue;
+  if(!c.f){
+   if(window.ART){
+    gx.fillStyle=ART.stone(gx,'#4a3f68','#2a2340','#6a5c8e');gx.fillRect(X,Y,S,S);
+    // offset brick courses with a lit top edge and recessed mortar
+    const half=(y%2)?S*0.5:0;
+    gx.strokeStyle='rgba(0,0,0,.4)';gx.lineWidth=2;
+    gx.strokeRect(X+1,Y+1,S-2,S-2);
+    gx.beginPath();gx.moveTo(X+half,Y);gx.lineTo(X+half,Y+S);gx.stroke();
+    gx.fillStyle='rgba(255,255,255,.14)';gx.fillRect(X+2,Y+2,S-4,2.5);
+    gx.fillStyle='rgba(0,0,0,.22)';gx.fillRect(X+2,Y+S-4,S-4,2.5);
+   }else{
+    gx.fillStyle='#39304f';gx.fillRect(X,Y,S,S);
+    gx.fillStyle='rgba(255,255,255,.07)';gx.fillRect(X+2,Y+2,S-4,3);
+    gx.strokeStyle='rgba(0,0,0,.3)';gx.lineWidth=1;gx.strokeRect(X+.5,Y+.5,S-1,S-1)}
+   continue}
+  gx.fillStyle=(xx+y)%2?'#241d35':'#282040';gx.fillRect(X,Y,S,S);
+  if(window.ART){
+   gx.fillStyle=ART.grain(gx,0.05);gx.fillRect(X,Y,S,S);
+   gx.strokeStyle='rgba(0,0,0,.26)';gx.lineWidth=1;gx.strokeRect(X+.5,Y+.5,S-1,S-1)}
+  if(c.t){
+   if(window.ART)ART.glow(gx,X+S/2,Y+S/2,S*0.42,'rgba(110,224,122,0.5)');
+   gx.fillStyle='rgba(0,0,0,.4)';gx.beginPath();gx.arc(X+S/2,Y+S/2,S*.23,0,6.283);gx.fill();
+   gx.strokeStyle='#6ee07a';gx.lineWidth=Math.max(2,S*.07);
+   gx.beginPath();gx.arc(X+S/2,Y+S/2,S*.2,0,6.283);gx.stroke();
+   gx.fillStyle='rgba(110,224,122,.5)';gx.beginPath();gx.arc(X+S/2,Y+S/2,S*.07,0,6.283);gx.fill()}}
+ const smooth=(cx,cy)=>{
+  for(const a of anim)if(a.tx===cx&&a.ty===cy)
+   return[a.x+(a.tx-a.x)*a.t,a.y+(a.ty-a.y)*a.t];
+  return[cx,cy]};
+ for(let y=0;y<gh;y++)for(let xx=0;xx<gw;xx++){
+  const c=g[y][xx];if(!c.c)continue;
+  const [sx,sy]=smooth(xx,y);
+  const X=OX+sx*S,Y=OY+sy*S,m=S*.1;
+  gx.fillStyle='rgba(0,0,0,.35)';gx.fillRect(X+m+3,Y+m+4,S-m*2,S-m*2);
+  const cg=gx.createLinearGradient(0,Y,0,Y+S);
+  if(c.t){cg.addColorStop(0,'#8ce09a');cg.addColorStop(1,'#3f8f4f')}
+  else{cg.addColorStop(0,'#e0a96b');cg.addColorStop(1,'#9c6b3a')}
+  gx.fillStyle=cg;gx.beginPath();gx.roundRect(X+m,Y+m,S-m*2,S-m*2,S*.1);gx.fill();
+  if(window.ART){
+   gx.save();gx.beginPath();gx.roundRect(X+m,Y+m,S-m*2,S-m*2,S*.1);gx.clip();
+   gx.fillStyle=ART.wood(gx,c.t?'rgba(90,170,105,0.28)':'rgba(150,95,45,0.34)','rgba(40,22,8,0.9)');
+   gx.fillRect(X+m,Y+m,S-m*2,S-m*2);
+   // horizontal planks
+   gx.strokeStyle='rgba(0,0,0,.26)';gx.lineWidth=1.6;
+   for(let k=1;k<3;k++){const yy=Y+m+(S-m*2)*k/3;
+    gx.beginPath();gx.moveTo(X+m,yy);gx.lineTo(X+S-m,yy);gx.stroke()}
+   gx.restore();
+   // steel corner plates with rivets
+   const cs=S*0.17;
+   gx.fillStyle='rgba(120,128,150,.85)';
+   for(const [ox,oy] of [[m,m],[S-m-cs,m],[m,S-m-cs],[S-m-cs,S-m-cs]]){
+    gx.fillRect(X+ox,Y+oy,cs,cs);
+    gx.fillStyle='rgba(230,236,255,.6)';gx.fillRect(X+ox+cs*0.33,Y+oy+cs*0.33,cs*0.22,cs*0.22);
+    gx.fillStyle='rgba(120,128,150,.85)'}}
+  gx.strokeStyle='rgba(0,0,0,.45)';gx.lineWidth=2.4;
+  gx.beginPath();gx.roundRect(X+m,Y+m,S-m*2,S-m*2,S*.1);gx.stroke();
+  gx.strokeStyle='rgba(255,255,255,.22)';gx.lineWidth=Math.max(1.5,S*.035);
+  gx.beginPath();gx.moveTo(X+m*2,Y+m*2);gx.lineTo(X+S-m*2,Y+S-m*2);
+  gx.moveTo(X+S-m*2,Y+m*2);gx.lineTo(X+m*2,Y+S-m*2);gx.stroke()}
+ const [sx,sy]=smooth(px,py);
+ const X=OX+sx*S,Y=OY+sy*S;
+ gx.fillStyle='rgba(0,0,0,.35)';gx.beginPath();gx.ellipse(X+S/2,Y+S*.82,S*.26,S*.1,0,0,6.283);gx.fill();
+ const pg=gx.createLinearGradient(0,Y+S*.2,0,Y+S*.8);pg.addColorStop(0,'#8fd3ff');pg.addColorStop(1,'#2b6fd0');
+ gx.fillStyle=pg;gx.beginPath();gx.roundRect(X+S*.26,Y+S*.26,S*.48,S*.54,S*.14);gx.fill();
+ gx.strokeStyle='#0d2746';gx.lineWidth=2;gx.stroke();
+ gx.fillStyle='#0d2746';gx.fillRect(X+S*.38,Y+S*.4,S*.07,S*.09);gx.fillRect(X+S*.55,Y+S*.4,S*.07,S*.09);
+ if(winT>0){winT-=.016;
+  gx.fillStyle='rgba(110,224,122,'+Math.min(1,winT)+')';gx.font='900 '+Math.round(S*.7)+'px Nunito,sans-serif';
+  gx.textAlign='center';gx.fillText('SOLVED',vw/2,OY-10);gx.textAlign='left'}}
+function loop(){draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function start(){lvl=0;parse(0);st='play';$('ov').classList.add('hide')}
+function finish(){
+ st='done';
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>ALL 40 ROOMS</h1>'+
+  '<p>Every crate on a marker.</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">'+total+' moves total</p>'+
+  '<p style="font-size:13px;opacity:.7">Lower is better — go back and beat your own rooms.</p>'+
+  '<p id="saveT" style="min-height:1.3em"></p>'+
+  '<button id="again">Play again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=start;
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(total)}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'cratecrisis',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best)+' moves';
+   try{window.parent.postMessage({t:'scores',id:'cratecrisis'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+parse(0);
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Solve this room',()=>{for(const row of g)for(const c of row){if(c.c)c.c=0}
+  let n=0;for(let y=0;y<gh;y++)for(let xx=0;xx<gw;xx++)if(g[y][xx].t){g[y][xx].c=1;n++}
+  if(done()){winT=1.2;setTimeout(()=>{if(lvl+1<L.length){lvl++;parse(lvl)}else finish()},900)}});
+ DEV.add('Jump to room 40',()=>{lvl=L.length-1;parse(lvl)});
+ DEV.add('Undo 10',()=>{for(let i=0;i<10;i++)undo()})};dr();
+window.__crate={goto(n){lvl=n;parse(lvl)},get st(){return st},get lvl(){return lvl},get moves(){return moves},get grid(){return g},start,move,undo,
+ solved(){return done()}};
+})();
+</script></body></html>

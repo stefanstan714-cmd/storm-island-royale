@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Impossible Form · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0f1424;color:#eef2ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden}
+body{background:radial-gradient(circle at 50% -15%,#1d2746,#0a0d18 70%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:6;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(14,18,38,.82);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#page{position:absolute;inset:50px 0 0;overflow-y:auto;padding:10px 14px calc(24px + env(safe-area-inset-bottom))}
+#card{max-width:720px;margin:0 auto}
+h1{font-size:clamp(24px,5vw,34px);font-weight:900;margin:4px 0 2px;text-align:center}
+.sub{text-align:center;opacity:.7;font-size:13px;margin-bottom:12px}
+#box{width:100%;min-height:92px;resize:vertical;background:rgba(0,0,0,.4);color:#fff;
+ border:2px solid rgba(255,255,255,.18);border-radius:14px;padding:12px;font:800 17px/1.45 Nunito,sans-serif}
+#box:focus{outline:none;border-color:#4aa3ff}
+#meta{display:flex;justify-content:space-between;font-size:12px;opacity:.65;font-weight:800;margin:6px 2px 12px}
+.rule{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:11px 13px;margin-bottom:7px;
+ border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);
+ animation:pop .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.rule.ok{background:rgba(47,212,124,.13);border-color:rgba(47,212,124,.4)}
+.rule.bad{background:rgba(255,93,108,.13);border-color:rgba(255,93,108,.45)}
+.rule .ic{font-size:17px;line-height:1.3}
+.rule .n{font-weight:900;font-size:12px;opacity:.55;letter-spacing:.08em;margin-bottom:2px}
+.rule .tx{font-weight:800;font-size:14px;line-height:1.45}
+.rule .hint{font-size:12px;opacity:.65;margin-top:3px}
+#done{text-align:center;padding:22px}
+#done h2{font-size:30px;font-weight:900;margin:0 0 6px;color:#2fd47c}
+#ov{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(8,10,22,.94);overflow:auto}
+#ov.hide{display:none}
+.panel{width:min(500px,95vw);background:rgba(18,22,46,.98);border:2px solid rgba(255,255,255,.14);border-radius:22px;padding:22px;text-align:center}
+.panel h1{margin:0 0 6px;font-size:clamp(26px,7vw,42px);
+ background:linear-gradient(180deg,#fff,#7fb0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel p{margin:7px 0;opacity:.86;font-size:14px;line-height:1.55}
+.panel button{margin:9px 5px 0;border:0;border-radius:14px;padding:12px 26px;font:900 16px Nunito,sans-serif;
+ background:linear-gradient(180deg,#4aa3ff,#1f5fc4);color:#fff;cursor:pointer;box-shadow:0 6px 0 #16418a}
+.panel button.alt{background:linear-gradient(180deg,#a863ff,#6a2fc4);box-shadow:0 6px 0 #4a1f90}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a>
+ <div class="pill">Rule <b id="pR">1</b>/<b id="pT">25</b></div>
+ <div class="pill">Time <b id="pTm">0:00</b></div>
+ <div class="sp"></div>
+ <div class="pill">Score <b id="pSc">0</b></div></div>
+<div id="page"><div id="card">
+ <h1>Choose your answer</h1>
+ <div class="sub">Every time you satisfy a rule, the form thinks of another one.</div>
+ <textarea id="box" spellcheck="false" placeholder="Start typing…"></textarea>
+ <div id="meta"><span id="len">0 characters</span><span id="st">Waiting…</span></div>
+ <div id="rules"></div>
+</div></div>
+<div id="ov"><div class="panel">
+ <h1>IMPOSSIBLE FORM</h1>
+ <p>A text box with one rule. Satisfy it and a second rule appears. Then a third.</p>
+ <p style="font-size:13px;opacity:.75">Twenty five rules, and every one you have already passed still has to hold. The later ones will start arguing with the earlier ones. That is the point.</p>
+ <button id="go">Begin</button>
+</div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const box=$('box');
+let shown=1,t0=0,timer=null,finished=false,score=0;
+
+const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
+const ELEMENTS={h:'Hydrogen',he:'Helium',li:'Lithium',be:'Beryllium',b:'Boron',c:'Carbon',n:'Nitrogen',o:'Oxygen',
+ f:'Fluorine',ne:'Neon',na:'Sodium',mg:'Magnesium',al:'Aluminium',si:'Silicon',p:'Phosphorus',s:'Sulfur',
+ cl:'Chlorine',ar:'Argon',k:'Potassium',ca:'Calcium',fe:'Iron',cu:'Copper',zn:'Zinc',ag:'Silver',sn:'Tin',
+ au:'Gold',hg:'Mercury',pb:'Lead',u:'Uranium',ti:'Titanium'};
+const ROMAN={i:1,v:5,x:10,l:50,c:100,d:500,m:1000};
+const PLANETS=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune'];
+
+const digits=v=>(v.match(/\d/g)||[]);
+const sumDigits=v=>digits(v).reduce((a,d)=>a+ +d,0);
+const romanValue=v=>{let t=0;for(const ch of v.toLowerCase())if(ROMAN[ch])t+=ROMAN[ch];return t};
+const today=()=>new Date().toLocaleDateString('en-GB',{weekday:'long'}).toLowerCase();
+
+const RULES=[
+ {t:'Your answer must be at least 6 characters long.',f:v=>v.length>=6,h:'Anything will do for now.'},
+ {t:'It must contain a number.',f:v=>/\d/.test(v)},
+ {t:'It must contain a capital letter.',f:v=>/[A-Z]/.test(v)},
+ {t:'It must contain a punctuation mark.',f:v=>/[!?.,;:'"\-_()]/.test(v)},
+ {t:'The digits in your answer must add up to 25.',f:v=>sumDigits(v)===25,
+  h:v=>'They currently add up to '+sumDigits(v)+'.'},
+ {t:'It must contain a month of the year.',f:v=>MONTHS.some(m=>v.toLowerCase().includes(m))},
+ {t:'It must contain the name of a planet in our solar system.',f:v=>PLANETS.some(p=>v.toLowerCase().includes(p))},
+ {t:'It must contain a chemical element symbol in CAPITALS, followed by that element\u2019s full name.',
+  f:v=>Object.keys(ELEMENTS).some(sym=>new RegExp(sym.toUpperCase()+'[^A-Za-z]{0,2}'+ELEMENTS[sym],'i').test(v)),
+  h:'For example: AU Gold. Careful \u2014 some symbols are Roman numerals too.'},
+ // This used to demand TODAY'S day. On a Tuesday or a Wednesday that forces an
+ // "e" into the answer, which rule 24 forbids — the form was unwinnable two
+ // days in seven. Any day will do.
+ {t:'It must contain a day of the week.',
+  f:v=>['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].some(d=>v.toLowerCase().includes(d)),
+  h:'Some days are easier to live with than others.'},
+ {t:'It must contain a Roman numeral.',f:v=>/\b[IVXLCDM]+\b/.test(v)},
+ {t:'The Roman numerals in your answer must multiply out to 70.',
+  f:v=>{const ms=v.match(/\b[IVXLCDM]+\b/g);if(!ms)return false;
+   return ms.reduce((a,m)=>a*romanValue(m),1)===70},
+  h:v=>{const ms=v.match(/\b[IVXLCDM]+\b/g);
+   return ms?('Yours multiply to '+ms.reduce((a,m)=>a*romanValue(m),1)+'. Try X and VII.'):'Try X and VII.'}},
+ {t:'It must contain a colour that is not in the rainbow.',
+  f:v=>['brown','pink','grey','gray','black','white','beige','teal','maroon','cream','silver','gold'].some(c=>v.toLowerCase().includes(c))},
+ {t:'It must contain the word "play2d".',f:v=>v.toLowerCase().includes('play2d')},
+ // Was "more than four times", which the required words alone made impossible:
+ // March + Mars + Sunday + play2d + piano already forces seven a's.
+ {t:'No letter may appear more than eight times.',
+  f:v=>{const c={};for(const ch of v.toLowerCase())if(/[a-z]/.test(ch)){c[ch]=(c[ch]||0)+1;if(c[ch]>8)return false}return true},
+  h:v=>{const c={};let worst='',n=0;for(const ch of v.toLowerCase())if(/[a-z]/.test(ch)){c[ch]=(c[ch]||0)+1;if(c[ch]>n){n=c[ch];worst=ch}}
+   return n>8?('You have '+n+' of the letter "'+worst+'".'):''}},
+ {t:'It must contain a two digit prime number.',
+  f:v=>{const ms=v.match(/\d{2}/g);if(!ms)return false;
+   const pr=n=>{if(n<2)return false;for(let i=2;i*i<=n;i++)if(n%i===0)return false;return true};
+   return ms.some(m=>pr(+m))}},
+ {t:'It must contain an emoji.',f:v=>/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(v)},
+ {t:'The number of vowels must be exactly twice the number of digits.',
+  f:v=>{const vo=(v.match(/[aeiou]/gi)||[]).length,di=digits(v).length;return di>0&&vo===di*2},
+  h:v=>{const vo=(v.match(/[aeiou]/gi)||[]).length,di=digits(v).length;
+   return vo+' vowels, '+di+' digits. You need '+(di*2)+' vowels.'}},
+ {t:'It must contain a word that reads the same backwards (at least 3 letters).',
+  f:v=>(v.toLowerCase().match(/[a-z]{3,}/g)||[]).some(w=>w===[...w].reverse().join('')),
+  h:'Level, civic, radar, noon…'},
+ {t:'It must contain the answer to: what has keys but opens no locks?',
+  f:v=>/piano|keyboard/i.test(v)},
+ {t:'Your answer must contain its own character count, written as digits.',
+  f:v=>v.includes(String(v.length)),h:v=>'Right now that is '+v.length+'.'},
+ {t:'It must contain three capital letters in a row.',f:v=>/[A-Z]{3}/.test(v)},
+ {t:'It must contain a word of at least 10 letters.',f:v=>(v.match(/[A-Za-z]{10,}/g)||[]).length>0},
+ {t:'The first and last characters must be the same letter.',
+  f:v=>{const s=v.trim();return s.length>1&&/[a-z]/i.test(s[0])&&s[0].toLowerCase()===s[s.length-1].toLowerCase()}},
+ {t:'It must not contain the letter "e".',f:v=>!/e/i.test(v),h:'Yes, really. Go back and fix everything.'},
+ {t:'It must be under 220 characters.',f:v=>v.length<=220,h:v=>'You are at '+v.length+'.'},
+];
+$('pT').textContent=RULES.length;
+
+function check(){
+ const v=box.value;
+ $('len').textContent=v.length+' character'+(v.length===1?'':'s');
+ const el=$('rules');
+ let allOk=true,firstBad=-1;
+ el.textContent='';
+ for(let i=0;i<shown;i++){
+  const r=RULES[i];
+  let ok=false;
+  try{ok=!!r.f(v)}catch(e){ok=false}
+  if(!ok&&firstBad<0)firstBad=i;
+  if(!ok)allOk=false;
+  const d=document.createElement('div');
+  d.className='rule '+(ok?'ok':'bad');
+  let hint='';
+  if(!ok&&r.h)hint=(typeof r.h==='function')?r.h(v):r.h;
+  d.innerHTML='<div class="ic">'+(ok?'✅':'❌')+'</div><div><div class="n">RULE '+(i+1)+'</div>'+
+   '<div class="tx">'+r.t+'</div>'+(hint?'<div class="hint">'+hint+'</div>':'')+'</div>';
+  el.appendChild(d)}
+ // newest rule first reads better once there are a lot of them
+ const kids=[...el.children].reverse();el.textContent='';for(const k of kids)el.appendChild(k);
+ if(allOk&&shown<RULES.length){
+  shown++;$('pR').textContent=shown;
+  score+=120;
+  if(window.JUICE)JUICE.burst(innerWidth/2,110,'#2fd47c',16);
+  setTimeout(check,40);
+ }else if(allOk&&shown===RULES.length&&!finished){
+  finished=true;win()}
+ $('st').textContent=allOk?'All rules satisfied':((shown-(firstBad))+' of '+shown+' to fix');
+ $('pSc').textContent=score}
+
+function tick(){
+ if(finished)return;
+ const s=Math.floor((Date.now()-t0)/1000);
+ $('pTm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+function win(){
+ clearInterval(timer);
+ const secs=Math.floor((Date.now()-t0)/1000);
+ score=Math.max(300,RULES.length*120+Math.max(0,2400-secs*4));
+ $('pSc').textContent=score;
+ if(window.JUICE)JUICE.celebrate();
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="panel"><h1 style="-webkit-text-fill-color:#2fd47c">FORM ACCEPTED</h1>'+
+  '<p>All '+RULES.length+' rules, in '+Math.floor(secs/60)+'m '+(secs%60)+'s.</p>'+
+  '<p style="font-weight:900;font-size:19px">Score '+score+'</p>'+
+  '<p id="saveT" style="min-height:1.2em;font-size:13px"></p>'+
+  '<button id="again">Try again</button><button class="alt" id="hm">More games</button></div>';
+ $('again').onclick=()=>location.reload();
+ $('hm').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score)}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){
+ const el=$('saveT');if(!s)return;
+ if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},
+  body:JSON.stringify({id:'impossibleform',score:s})}).then(r=>r.json()).then(r=>{
+   if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'impossibleform'},'*')}catch(e){}}).catch(()=>{})}
+
+box.addEventListener('input',check);
+$('go').onclick=()=>{$('ov').classList.add('hide');t0=Date.now();timer=setInterval(tick,500);box.focus();check()};
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Reveal next rule',()=>{if(shown<RULES.length){shown++;$('pR').textContent=shown;check()}});
+ DEV.add('Show a valid answer',()=>{box.value="P March Mars AU Gold X VII 97 pink play2d civic piano constantly Sunday 🙂. 112                            111 p";check()})};dr();
+window.__form={get shown(){return shown},get rules(){return RULES.length},get done(){return finished},
+ set text(v){box.value=v;check()},get text(){return box.value},
+ start(){$('go').click()},
+ pass(i){return !!RULES[i].f(box.value)}};
+})();
+</script></body></html>

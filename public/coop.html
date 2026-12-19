@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Co-op Escape · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+<script src="/js/duel.js"></script>
+<script>
+(()=>{
+
+const LV=[
+["######################","#....................#","#....................#","#....................#","#....................#","#....................#","#.............Q......#","#.q...........Q......#","####..........Q......#","#....HB.......Q....EE#","######################","######################"],
+["######################","#....................#","#....................#","#....................#","#....................#","#....................#","#.............A......#","#.............A......#","#.............A......#","#.HB....b..a..A....EE#","######################","######################"],
+["######################","#....................#","#....................#","#....................#","#....................#","#.........q..........#","#........####........#","#..............Q.....#","#..............Q.....#","#.HB...........Q...EE#","######################","######################"],
+["######################","#....................#","#....................#","#....................#","#....................#","#....................#","#....................#","#.q.......Q......A...#","####......Q......A...#","#.HB......Q.b..a.A.EE#","######################","######################"],
+["######################","#....................#","#....................#","#....................#","#....................#","#..q.................#","#.####...............#","#............Q.......#","#............Q.......#","#....HB..^^..Q....EE.#","######################","######################"]];
+const TIPS=['Hop can jump high: reach the button on the ledge!','Only Bulk can push the box. Park it on the button!','Hop can stand on Bulk\'s head to jump higher.','Open the first door, then hold the second one with the box.','Watch out for spikes — teamwork gets you up there!'];
+window.__H=()=>H;window.__bx=()=>boxes;const GR=26;let map=[],H=[],boxes=[],latched={},open={},W=22,HH=12,tipT=0;
+const DEF=[{n:'Hop',w:.6,h:.8,jv:12.8,run:5.2,c:'#ffd23f'},{n:'Bulk',w:.92,h:1,jv:8.6,run:3.6,c:'#8a6bff'}];
+function load(D){const L=LV[D.level%LV.length];map=L.map(r=>r.split(''));W=map[0].length;HH=map.length;boxes=[];H=[];latched={};
+ for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const c=map[y][x];if(c==='H'||c==='B'){const d=DEF[c==='H'?0:1];H[c==='H'?0:1]={x:x+.5,y:y+1,vx:0,vy:0,on:false,...d};map[y][x]='.'}if(c==='b'){boxes.push({x:x+.5,y:y+1,vy:0,w:1,h:1});map[y][x]='.'}}tipT=4}
+const tile=(x,y)=>{if(x<0||y<0||x>=W||y>=HH)return'#';return map[y][x]};
+const isDoor=c=>c==='Q'||c==='A';
+function solidAt(x,y){const c=tile(Math.floor(x),Math.floor(y));return c==='#'||(isDoor(c)&&!open[c])}
+function boxHit(b,x,y,w,h){return Math.abs(b.x-x)<(b.w+w)/2-.001&&y-h<b.y-.001&&y>b.y-b.h+.001}
+function blocked(e,x,y,ignore){const w=e.w/2-.02;for(const yy of [y-.02,y-e.h/2,y-e.h+.02])for(const xx of [x-w,x+w])if(solidAt(xx,yy))return true;for(const b of boxes){if(b===ignore||b===e)continue;if(boxHit(b,x,y,e.w-.04,e.h))return true}return false}
+function onPlate(x0,x1,yb,ch){for(let x=Math.floor(x0);x<=Math.floor(x1);x++){const r=Math.round(yb)-1;if(tile(x,r)===ch)return true}return false}
+Duel({id:'coop',coop:true,levels:LV.length,title:'Co-op <span style="color:#7dff9a">Escape</span>',sub:'Hop jumps high, Bulk pushes boxes. Work together to open the doors and get BOTH heroes to the exit!',colors:['#ffd23f','#8a6bff'],names:['Hop','Bulk'],actLabel:'—',
+ help:'<b>Hop</b> <kbd>A</kbd><kbd>D</kbd> + <kbd>W</kbd> jump · <b>Bulk</b> <kbd>←</kbd><kbd>→</kbd> + <kbd>↑</kbd> jump · Solo: <kbd>Tab</kbd> swaps hero',
+ setup(D){load(D)},
+ update(dt,D){if(tipT>0)tipT-=dt;
+  // plates & latches
+  const bodies=[...H,...boxes];const pressed=ch=>bodies.some(e=>onPlate(e.x-e.w/2+.05,e.x+e.w/2-.05,e.y,ch));
+  if(pressed('q'))latched.Q=1;open.Q=!!latched.Q;open.A=pressed('a');
+  for(const b of boxes){b.vy+=25*dt;let ny=b.y+b.vy*dt;if(blocked(b,b.x,ny)){b.vy=0;ny=Math.floor(ny+.001);while(blocked(b,b.x,ny)&&ny>0)ny-=.02}b.y=ny;if(b.y>HH)b.y=HH}
+  H.forEach((p,i)=>{const I=D.inp[i];const want=(I.r?1:0)-(I.l?1:0);p.vx=want*p.run;
+   let nx=p.x+p.vx*dt;if(i===1&&want){for(const b of boxes){if(boxHit(b,nx,p.y,p.w,p.h)&&Math.abs(b.y-p.y)<.5){const bx=b.x+p.vx*dt;if(!blocked(b,bx,b.y,null)&&!H.some(h=>h!==p&&boxHit(b,h.x,h.y,h.w,h.h)))b.x=bx}}}
+   if(!blocked(p,nx,p.y))p.x=nx;
+   if(I.u&&p.on){p.vy=-p.jv;p.on=false;D.beep(i?330:560,.05,'triangle',.03)}if(!I.u&&p.vy<-4)p.vy+=40*dt;
+   p.vy+=25*dt;let ny=p.y+p.vy*dt;p.on=false;
+   if(p.vy>0){if(blocked(p,p.x,ny)){ny=Math.floor(ny+.001);while(blocked(p,p.x,ny)&&ny>0)ny-=.02;p.vy=0;p.on=true}
+    if(i===0){const B=H[1];if(Math.abs(p.x-B.x)<(p.w+B.w)/2-.05&&p.y<=B.y-B.h+.05&&ny>=B.y-B.h){ny=B.y-B.h;p.vy=0;p.on=true;p.x+=B.vx*dt}}}
+   else if(p.vy<0&&blocked(p,p.x,ny)){p.vy=0;ny=p.y}p.y=ny;
+   const spike=[p.x-p.w/2+.1,p.x+p.w/2-.1].some(x=>tile(Math.floor(x),Math.floor(p.y-.1))==='^');if(spike||p.y>HH+1){D.beep(140,.3,'sawtooth',.05);load(D);D.banner={text:'Ouch! Try again',t:1.2,c:'#ff5d6d'}}});
+  const inExit=p=>tile(Math.floor(p.x),Math.floor(p.y-.3))==='E';if(H.every(inExit))D.roundWin(-1,'Escaped!')},
+ draw(g,D){const A=D.area,s=Math.min(A.w/W,A.h/HH),ox=A.x+(A.w-W*s)/2,oy=A.y+(A.h-HH*s)/2;g.fillStyle='#1b2238';g.fillRect(0,0,D.W,D.H);
+  for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const c=map[y][x],X=ox+x*s,Y=oy+y*s;
+   if(c==='#'){g.fillStyle=(x+y)%2?'#4a5578':'#465174';g.fillRect(X,Y,s+1,s+1);g.fillStyle='rgba(255,255,255,.08)';g.fillRect(X,Y,s,3)}
+   else{g.fillStyle='#252d48';g.fillRect(X,Y,s+1,s+1)}
+   if(isDoor(c)){const op=open[c];g.fillStyle=c==='Q'?'#ff8a3d':'#3fa9ff';g.globalAlpha=op?.18:1;g.fillRect(X+s*.15,Y,s*.7,s+1);g.globalAlpha=1}
+   if(c==='q'||c==='a'){const on=c==='q'?latched.Q:open.A;g.fillStyle=c==='q'?'#ff8a3d':'#3fa9ff';g.fillRect(X+s*.1,Y+s*(on?.85:.7),s*.8,s*(on?.15:.3))}
+   if(c==='E'){g.fillStyle='rgba(125,255,154,.25)';g.fillRect(X,Y-s,s,s*2);g.font=Math.round(s*.6)+'px serif';g.textAlign='center';g.fillText('🚪',X+s/2,Y+s*.7)}
+   if(c==='^'){g.fillStyle='#c9d1e8';for(let k=0;k<3;k++){g.beginPath();g.moveTo(X+k*s/3,Y+s);g.lineTo(X+(k+.5)*s/3,Y+s*.45);g.lineTo(X+(k+1)*s/3,Y+s);g.fill()}}}
+  for(const b of boxes){g.fillStyle='#c98f52';g.fillRect(ox+(b.x-.5)*s,oy+(b.y-1)*s,s,s);g.strokeStyle='#8a5b3a';g.lineWidth=3;g.strokeRect(ox+(b.x-.5)*s+2,oy+(b.y-1)*s+2,s-4,s-4);g.beginPath();g.moveTo(ox+(b.x-.5)*s+3,oy+(b.y-1)*s+3);g.lineTo(ox+(b.x+.5)*s-3,oy+b.y*s-3);g.stroke()}
+  H.forEach((p,i)=>{const x=ox+p.x*s,y=oy+p.y*s,w=p.w*s,h=p.h*s;const me=D.mode==='cpu'&&(D.solo||0)===i;g.fillStyle=p.c;g.beginPath();if(g.roundRect)g.roundRect(x-w/2,y-h,w,h,w*.3);else g.rect(x-w/2,y-h,w,h);g.fill();
+   g.fillStyle='#fff';g.beginPath();g.arc(x-w*.18,y-h*.65,w*.13,0,7);g.arc(x+w*.18,y-h*.65,w*.13,0,7);g.fill();g.fillStyle='#1d2340';g.beginPath();g.arc(x-w*.15+p.vx*.6,y-h*.63,w*.06,0,7);g.arc(x+w*.21+p.vx*.6,y-h*.63,w*.06,0,7);g.fill();
+   if(i===0){g.fillStyle='#ff9a3d';g.beginPath();g.moveTo(x-w*.1,y-h);g.lineTo(x,y-h-s*.25);g.lineTo(x+w*.1,y-h);g.fill()}
+   g.font='900 '+Math.round(s*.38)+'px Nunito,sans-serif';g.textAlign='center';g.fillStyle=me?'#7dff9a':'#fff';g.fillText((me?'▼ ':'')+p.n,x,y-h-s*.35)});
+  if(tipT>0&&D.state!=='menu'){g.font='900 '+Math.round(15*D.dpr)+'px Nunito,sans-serif';g.textAlign='center';const t=TIPS[D.level%TIPS.length],tw=g.measureText(t).width+30*D.dpr;g.fillStyle='rgba(10,15,30,.75)';g.fillRect(D.W/2-tw/2,oy+s*.4,tw,28*D.dpr);g.fillStyle='#fff';g.fillText(t,D.W/2,oy+s*.4+19*D.dpr)}}});
+document.body.insertAdjacentHTML('beforeend','<button id="swapB" style="position:fixed;right:10px;top:56px;z-index:5;border:0;border-radius:12px;background:rgba(10,15,30,.7);color:#fff;font:900 14px Nunito,sans-serif;padding:9px 12px;display:none">⇄ Swap hero</button>');
+const sw=document.getElementById('swapB');sw.onclick=()=>{const D=window.__duel;D.solo=1-(D.solo||0);D.hw=[{u:0,d:0,l:0,r:0,a:0,ap:0},{u:0,d:0,l:0,r:0,a:0,ap:0}]};setInterval(()=>{const D=window.__duel;sw.style.display=D&&D.mode==='cpu'&&D.state!=='menu'&&D.state!=='over'?'block':'none'},300);
+
+})();
+</script>
+<script src="/js/dev.js"></script>
+</body>
+</html>

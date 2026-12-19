@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Minefield · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+:root{--sun:#ffc531}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 50% 0,#27406b,#111a2e 70%);color:#fff;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#top{position:fixed;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:2;flex-wrap:wrap}
+.pill{background:rgba(10,15,30,.6);border-radius:14px;padding:6px 12px;font-weight:900;font-size:14px;white-space:nowrap}.pill b{font:22px 'Lilita One',sans-serif;color:var(--sun);margin-left:4px;font-weight:400}
+.sp{margin-left:auto}
+.btn{border:0;border-radius:12px;background:rgba(10,15,30,.6);color:#fff;font:900 14px Nunito,sans-serif;padding:10px 12px;cursor:pointer}
+.btn.on{background:var(--sun);color:#3a2a00}
+#home{text-decoration:none;display:none}body.solo #home{display:inline-block}
+.seg{display:flex;background:rgba(10,15,30,.6);border-radius:12px;padding:3px;gap:3px}.seg button{border:0;border-radius:9px;padding:7px 10px;font:900 13px Nunito,sans-serif;background:transparent;color:#fff;cursor:pointer}.seg button.on{background:#fff;color:#14213d}
+#wrap{position:fixed;left:0;right:0;top:64px;bottom:0;display:flex;align-items:center;justify-content:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+#board{display:grid;gap:2px;background:rgba(0,0,0,.25);padding:6px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);touch-action:manipulation}
+.c{display:flex;align-items:center;justify-content:center;border-radius:5px;font:900 calc(var(--s)*.62) 'Lilita One',sans-serif;cursor:pointer;width:var(--s);height:var(--s);background:linear-gradient(160deg,#6f8fd8,#4c6cc0);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.25)}
+.c:hover{filter:brightness(1.12)}
+.c.o{background:#dfe7f5;box-shadow:none;cursor:default}.c.o:hover{filter:none}
+.c.boom{background:#ff5d6d}.c.wrong{background:#ffd0d0}
+.c.f::after{content:'🚩';font-size:calc(var(--s)*.55)}
+.n1{color:#2b6cff}.n2{color:#1f9d55}.n3{color:#e0364b}.n4{color:#6a3cc9}.n5{color:#b5651d}.n6{color:#159a9c}.n7{color:#222}.n8{color:#777}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(8,12,24,.7);backdrop-filter:blur(3px);text-align:center;padding:18px;z-index:5}
+.hide{display:none!important}
+.ov h1{font:clamp(44px,10vw,76px)/1 'Lilita One',sans-serif;margin:0;font-weight:400}.ov p{margin:0;font-weight:800}
+.go{font:24px 'Lilita One',sans-serif;border:0;border-radius:999px;padding:12px 40px;background:var(--sun);color:#3a2a00;box-shadow:0 5px 0 #d69c00;cursor:pointer}
+.big{font:54px 'Lilita One',sans-serif;color:var(--sun);line-height:1}
+#help{font-size:12px;font-weight:800;opacity:.8;position:fixed;bottom:6px;left:0;right:0;text-align:center;pointer-events:none}
+@media(max-width:560px){.lbl{display:none}#top{gap:5px;flex-wrap:nowrap}.seg button{padding:7px 6px;font-size:12px}.btn{padding:9px 9px}#home{font-size:0;padding:10px 12px}#home::before{content:'‹';font-size:18px}.pill{padding:5px 8px}.pill b{font-size:18px}#help{display:none}}
+</style>
+</head>
+<body>
+<div id="top"><a class="btn" id="home" href="/" target="_top">‹ play2d</a><div class="pill">💣<b id="left">10</b></div><div class="pill">⏱<b id="time">0</b></div>
+ <div class="seg" id="diff"><button data-d="easy">Easy</button><button data-d="medium">Medium</button><button data-d="hard">Hard</button></div>
+ <div class="sp"></div><button class="btn" id="flagB" title="Flag mode">🚩</button><button class="btn" id="newB">↻<span class="lbl"> New</span></button></div>
+<div id="wrap"><div id="board"></div></div>
+<div id="help">Click to dig · right-click (or 🚩 mode) to flag · click a number to clear around it</div>
+<div class="ov hide" id="end"><h1 id="endH">You win!</h1><div class="big" id="endT"></div><p id="endP"></p><p id="saveT" style="font-size:13px;opacity:.85"></p><button class="go" id="againB">▶ Play again</button></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+if(window.top===window)document.body.classList.add('solo');
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const DIFF={easy:[9,9,10],medium:[12,16,30],hard:[16,24,70]};
+let diff=DIFF[store.get('mines_d')]?store.get('mines_d'):'easy',W,H,M,cells=[],started=false,over=false,t0=0,timer=0,flagMode=false,opened=0,flags=0,devPeek=false;
+let AC=null;function beep(f,d,type,v){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;g.gain.value=v||.03;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function dims(){let [w,h]=DIFF[diff];if(innerWidth>innerHeight&&h>w)[w,h]=[h,w];return[w,h]}
+function newGame(){[W,H]=dims();M=DIFF[diff][2];started=false;over=false;opened=0;flags=0;clearInterval(timer);$('time').textContent='0';$('end').classList.add('hide');
+ cells=[...Array(W*H)].map((_,i)=>({i,x:i%W,y:Math.floor(i/W),mine:false,n:0,open:false,flag:false}));build();paint();
+ for(const b of $('diff').children)b.classList.toggle('on',b.dataset.d===diff)}
+const nb=c=>{const r=[];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const x=c.x+dx,y=c.y+dy;if(x>=0&&y>=0&&x<W&&y<H)r.push(cells[y*W+x])}return r};
+function plant(safe){const ban=new Set([safe.i,...nb(safe).map(c=>c.i)]);let n=0;while(n<M){const c=cells[Math.floor(Math.random()*cells.length)];if(c.mine||ban.has(c.i))continue;c.mine=true;n++}
+ for(const c of cells)c.n=nb(c).filter(o=>o.mine).length}
+let els=[];
+function build(){const b=$('board');b.textContent='';b.style.gridTemplateColumns='repeat('+W+',var(--s))';
+ const availW=innerWidth-28,availH=innerHeight-64-28;const s=Math.max(20,Math.min(46,Math.floor(Math.min((availW-(W-1)*2)/W,(availH-(H-1)*2)/H))));b.style.setProperty('--s',s+'px');
+ els=cells.map(c=>{const d=document.createElement('div');d.className='c';d.dataset.i=c.i;b.appendChild(d);return d})}
+function paint(){for(const c of cells){const d=els[c.i];let cl='c';let tx='';
+ if(c.open){cl+=' o';if(c.mine){tx='💣';if(c.boom)cl+=' boom'}else if(c.n){tx=c.n;cl+=' n'+c.n}}
+ else if(c.flag){cl+=' f';if(over&&!c.mine)cl+=' wrong'}else if(devPeek&&c.mine)tx='·';
+ if(d.className!==cl)d.className=cl;if(d.textContent!==String(tx))d.textContent=tx}
+ $('left').textContent=M-flags}
+function open(c){if(c.open||c.flag||over)return;if(!started){started=true;plant(c);t0=performance.now();timer=setInterval(()=>$('time').textContent=Math.floor((performance.now()-t0)/1000),250)}
+ if(c.mine){c.open=true;c.boom=true;lose();return}
+ const st=[c];while(st.length){const k=st.pop();if(k.open||k.flag)continue;k.open=true;opened++;if(k.n===0)for(const o of nb(k))if(!o.open&&!o.mine)st.push(o)}
+ beep(600+Math.random()*200,.03,'triangle',.02);if(opened===W*H-M)win()}
+function chord(c){if(!c.open||!c.n)return;const ns=nb(c);if(ns.filter(o=>o.flag).length!==c.n)return;for(const o of ns)open(o)}
+function flag(c){if(c.open||over)return;c.flag=!c.flag;flags+=c.flag?1:-1;beep(c.flag?900:500,.04,'square',.02)}
+function lose(){over=true;clearInterval(timer);for(const c of cells)if(c.mine)c.open=true;paint();beep(140,.5,'sawtooth',.06);
+ setTimeout(()=>{$('endH').textContent='💥 Boom!';$('endT').textContent='';$('endP').textContent='You hit a mine. Try again!';$('saveT').textContent='';$('end').classList.remove('hide')},900)}
+function win(){over=true;clearInterval(timer);const t=(performance.now()-t0)/1000;for(const c of cells)if(c.mine&&!c.flag){c.flag=true;flags++}paint();
+ const k='mines_best_'+diff,b=+store.get(k)||0;if(!b||t<b)store.set(k,t.toFixed(2));
+ beep(660,.15,'triangle');setTimeout(()=>beep(880,.15,'triangle'),140);setTimeout(()=>beep(1320,.3,'triangle'),280);
+ setTimeout(()=>{$('endH').textContent='🏆 You win!';$('endT').textContent=t.toFixed(1)+' s';$('endP').textContent=(diff[0].toUpperCase()+diff.slice(1))+' · '+(!b||t<b?'new best time!':'best '+(+b).toFixed(1)+' s');$('end').classList.remove('hide');submit(t)},700)}
+async function submit(t){const tok=store.get('sir_tok');$('saveT').textContent='';if(!tok){$('saveT').textContent='Log in on play2d to put your time on the leaderboard.';return}
+ try{const r=await (await fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({id:'mines',mode:diff,score:Math.round(t*100)})})).json();$('saveT').textContent=r.err?r.err:r.better?'🏆 New best on the leaderboard! (#'+r.rank+')':'Saved';try{window.parent.postMessage({t:'scores',id:'mines'},'*')}catch(e){}}catch(e){}}
+// input
+let lp=null,lpFired=false;
+$('board').addEventListener('contextmenu',e=>{e.preventDefault();const d=e.target.closest('.c');if(d){flag(cells[+d.dataset.i]);paint()}});
+$('board').addEventListener('pointerdown',e=>{const d=e.target.closest('.c');if(!d||e.button===2)return;lpFired=false;clearTimeout(lp);if(e.pointerType==='touch')lp=setTimeout(()=>{lpFired=true;flag(cells[+d.dataset.i]);paint();if(navigator.vibrate)navigator.vibrate(30)},380)});
+$('board').addEventListener('pointerup',e=>{clearTimeout(lp);if(e.button===2||lpFired)return;const d=e.target.closest('.c');if(!d)return;const c=cells[+d.dataset.i];
+ if(c.open)chord(c);else if(flagMode)flag(c);else open(c);paint()});
+$('board').addEventListener('pointerleave',()=>clearTimeout(lp));
+$('flagB').onclick=()=>{flagMode=!flagMode;$('flagB').classList.toggle('on',flagMode)};
+$('newB').onclick=newGame;$('againB').onclick=newGame;
+for(const b of $('diff').children)b.onclick=()=>{diff=b.dataset.d;store.set('mines_d',diff);newGame()};
+let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{const[w,h]=dims();if(w!==W&&!started)newGame();else{build();paint()}},150)});
+window.__mines={get cells(){return cells},open:i=>{open(cells[i]);paint()},flag:i=>{flag(cells[i]);paint()},get W(){return W},newGame,set diff(v){diff=v}};
+// ---- dev mode cheats (admins only, see /js/dev.js) ----
+const devReady=()=>{if(!window.DEV)return setTimeout(devReady,200);
+ DEV.toggle('Show mines',()=>devPeek,v=>{devPeek=v;paint()});
+ DEV.add('Flag every mine',()=>{if(!started)return;for(const c of cells)if(c.mine&&!c.flag){c.flag=true;flags++}paint()});
+ DEV.add('Win now',()=>{if(!started||over)return;for(const c of cells)if(!c.mine&&!c.open){c.open=true;opened++}win()})};devReady();
+newGame();
+})();
+</script>
+<script src="/js/dev.js"></script>
+</body>
+</html>

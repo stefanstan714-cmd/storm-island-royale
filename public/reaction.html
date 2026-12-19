@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Reaction Duel · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+<script src="/js/duel.js"></script>
+<script>
+(()=>{
+
+let phase='wait',tGo=0,res=null,cpuT=0,flash=0;
+Duel({id:'reaction',title:'Reaction <span style="color:#ffc531">Duel</span>',sub:'Wait for GREEN, then hit your button first! Too early and you lose the point. First to 4 wins.',colors:['#ff5d6d','#3fa9ff'],names:['Red','Blue'],win:4,actLabel:'TAP',
+ help:'<b>P1</b> <kbd>Space</kbd> · <b>P2</b> <kbd>Enter</kbd>',
+ setup(D){phase='wait';tGo=1.6+Math.random()*3.6;res=null;cpuT=.19+Math.random()*.17},
+ update(dt,D){if(phase==='wait'){tGo-=dt;for(let i=0;i<2;i++)if(D.inp[i].ap){res={i,early:true};phase='done';D.beep(150,.3,'sawtooth');return D.roundWin(1-i,(D.mode==='cpu'&&i===1?'CPU':D.N[i])+' was too early!')}
+   if(tGo<=0){phase='go';tGo=0;D.beep(880,.12)}}
+  else if(phase==='go'){tGo+=dt;for(let i=0;i<2;i++)if(D.inp[i].ap){res={i,ms:Math.round(tGo*1000)};phase='done';return D.roundWin(i,(D.mode==='cpu'&&i===1?'CPU':D.N[i])+' · '+res.ms+' ms')}}},
+ cpu(D,i){return{a:phase==='go'&&tGo>=cpuT}},
+ draw(g,D){const W=D.W,H=D.H;const go=phase==='go'||(phase==='done'&&res&&!res.early);g.fillStyle=go?'#2fbf6b':(phase==='done'&&res&&res.early)?'#c0392b':'#c4372f';if(D.state==='ready'||D.state==='menu')g.fillStyle='#22304f';g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,0,W,H/2);
+  const k=D.dpr;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.font=Math.round(64*k)+"px 'Lilita One',sans-serif";
+  const msg=D.state==='play'?(phase==='wait'?'Wait…':phase==='go'?'TAP!':''):'';if(msg){g.fillText(msg,W/2,H*.75);if(D.touch&&D.mode==='2p'&&innerHeight>innerWidth){g.save();g.translate(W/2,H*.25);g.rotate(Math.PI);g.fillText(msg,0,0);g.restore()}else g.fillText(msg,W/2,H*.25)}
+  g.font=Math.round(18*k)+"px Nunito,sans-serif";g.font='900 '+Math.round(18*k)+'px Nunito,sans-serif';g.fillStyle='rgba(255,255,255,.8)';
+  g.fillText(D.mode==='cpu'?'CPU':D.N[1],W/2,H*.25+60*k);g.fillText(D.N[0]+(D.mode==='cpu'?' (you)':''),W/2,H*.75+60*k);g.textBaseline='alphabetic'}});
+
+})();
+</script>
+<script src="/js/dev.js"></script>
+</body>
+</html>

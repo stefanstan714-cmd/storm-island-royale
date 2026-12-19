@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Brain Lab · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+:root{--a:#7c5cff;--b:#22c3a6;--sun:#ffc531}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:linear-gradient(160deg,#2a1d5c,#123b4a);color:#fff;font-family:Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+body{overflow:hidden}
+#top{position:fixed;left:10px;right:10px;top:10px;display:flex;gap:8px;align-items:center;z-index:3}
+.btn{border:0;border-radius:12px;background:rgba(0,0,0,.3);color:#fff;font:900 14px Nunito,sans-serif;padding:10px 12px;cursor:pointer;text-decoration:none}
+#home{display:none}body.solo #home{display:inline-block}.sp{margin-left:auto}
+main{position:fixed;inset:60px 0 0 0;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:10px 14px 30px}
+h1{font:clamp(40px,9vw,70px)/1 'Lilita One',sans-serif;margin:8px 0;font-weight:400}h1 i{font-style:normal;color:var(--b)}
+.sub{font-weight:800;opacity:.85;margin:0 0 14px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;width:min(820px,100%)}
+.card{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.12);border-radius:18px;padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:transform .12s}
+.card:hover{transform:translateY(-3px);border-color:var(--b)}.card .ic{font-size:34px}.card b{font:20px 'Lilita One',sans-serif;font-weight:400}.card span{font-size:12px;font-weight:800;opacity:.8}.card em{font-style:normal;color:var(--sun);font-weight:900;font-size:13px;min-height:1em}
+#stage{position:fixed;inset:60px 0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:14px}
+.big{font:clamp(44px,12vw,96px)/1 'Lilita One',sans-serif}
+.go{font:24px 'Lilita One',sans-serif;border:0;border-radius:999px;padding:12px 40px;background:var(--sun);color:#3a2a00;box-shadow:0 5px 0 #d69c00;cursor:pointer}.go.g{background:rgba(255,255,255,.16);color:#fff;box-shadow:none;font-size:17px;padding:9px 20px}
+.hide{display:none!important}
+#rt{position:fixed;inset:60px 0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.tiles{display:grid;gap:10px}.tile{border-radius:14px;background:rgba(255,255,255,.14);cursor:pointer;transition:background .1s}.tile.on{background:#fff}.tile.bad{background:#ff5d6d}.tile.ok{background:var(--b)}
+.chimp{position:relative;width:min(92vw,620px);height:min(62vh,440px)}.chimp div{position:absolute;width:60px;height:60px;border-radius:14px;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font:28px 'Lilita One',sans-serif;cursor:pointer}.chimp div.hid{background:#fff;color:transparent}
+#aim{position:fixed;inset:60px 0 0 0}#aim .t{position:absolute;width:84px;height:84px;margin:-42px;border-radius:50%;background:radial-gradient(circle,#fff 0 18%,#ff5d6d 19% 38%,#fff 39% 58%,#ff5d6d 59% 100%);cursor:crosshair}
+input.num{font:32px 'Lilita One',sans-serif;text-align:center;border:0;border-radius:14px;padding:10px;width:min(90vw,420px);background:rgba(255,255,255,.15);color:#fff;outline:none}
+#typeBox{width:min(92vw,760px);font:22px/1.6 Nunito,sans-serif;font-weight:800;text-align:left;background:rgba(0,0,0,.25);border-radius:16px;padding:16px;min-height:150px;color:rgba(255,255,255,.45)}
+#typeBox .ok{color:#fff}#typeBox .no{color:#ff5d6d;text-decoration:underline}#typeBox .cur{border-left:2px solid var(--sun)}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.stats div{background:rgba(0,0,0,.25);border-radius:12px;padding:6px 14px;font-weight:900}.stats b{color:var(--sun);font-size:20px;margin-left:4px}
+#saveT{font-weight:800;opacity:.85;min-height:1em}
+</style>
+</head>
+<body>
+<div id="top"><a class="btn" id="home" href="/" target="_top">‹ play2d</a><button class="btn hide" id="backB">‹ All tests</button><div class="sp"></div></div>
+<main id="hubV"><h1>Brain <i>Lab</i></h1><p class="sub">8 quick tests. How sharp is your brain today?</p><div class="grid" id="cards"></div></main>
+<div id="stage" class="hide"></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);if(window.top===window)document.body.classList.add('solo');
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let AC=null;const beep=(f,d,type,v)=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.value=v||.05;g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}};
+const TESTS=[['reaction','⚡','Reaction Time','Click as soon as the screen turns green.','ms',1],['aim','🎯','Aim Trainer','Hit 30 targets as fast as you can.','ms',1],['sequence','🔷','Sequence Memory','Remember the pattern of flashing squares.','level'],['number','🔢','Number Memory','Remember the longest number you can.','digits'],
+ ['verbal','📖','Verbal Memory','Have you seen this word before?','words'],['chimp','🐵','Chimp Test','Click the numbers in order — they hide after the first one.','score'],['visual','🟩','Visual Memory','Remember which squares lit up.','level'],['typing','⌨️','Typing Speed','Type as fast and as accurately as you can for 30 seconds.','WPM']];
+const WORDS='apple river garden pencil window yellow castle mirror jungle rocket ticket planet butter silver candle forest guitar island pocket puzzle rabbit shadow spider tunnel wizard anchor basket bridge camera dragon engine feather goblin harbor helmet jacket kettle ladder magnet needle orange parrot pepper pirate puppet quartz ribbon saddle sailor tomato turtle unicorn valley violin walnut zipper bubble cactus cookie crystal desert dolphin eagle falcon glacier hammer honey igloo jelly koala lemon meadow monkey napkin ocean oyster panda pickle pillow pumpkin raven rocket salmon scooter shovel snail sponge squirrel thunder tiger tractor trumpet velvet volcano waffle whistle cherry blanket cabin canyon carpet chimney comet compass coral cotton crane donkey dragonfly elbow galaxy goose hamster hedgehog lantern lobster marble meteor muffin noodle owl paddle peacock penguin pretzel quilt robot sandal scarf seashell skate sledge sock spoon sprout stamp sundae tablet teapot tent toast tulip umbrella vase wagon walrus wheel wolf yogurt zebra acorn badge beetle biscuit bottle broom bucket button cable cloud crown daisy drum fence flute fossil frog glove grape hat hive jewel kite lamp leaf map mitten moon nest oar pearl plum rope sail seed shell ship shoe star stone sugar swan train tree vine wave whale wing'.split(' ');
+function bestKey(t){return'brain_best_'+t}
+const LOW={reaction:1,aim:1};
+function paintCards(){$('cards').innerHTML=TESTS.map(([id,ic,n,d,u])=>{const b=store.get(bestKey(id));return'<div class="card" data-t="'+id+'"><div class="ic">'+ic+'</div><b>'+n+'</b><span>'+d+'</span><em>'+(b?'Best: '+b+' '+u:'')+'</em></div>'}).join('');
+ for(const c of document.querySelectorAll('.card'))c.onclick=()=>open(c.dataset.t)}
+let cleanup=null;const S=()=>$('stage');
+function open(id){sid++;if(cleanup){cleanup();cleanup=null}$('hubV').classList.add('hide');S().classList.remove('hide');$('backB').classList.remove('hide');S().innerHTML='';R[id]()}
+function back(){sid++;if(cleanup){cleanup();cleanup=null}S().classList.add('hide');$('hubV').classList.remove('hide');$('backB').classList.add('hide');paintCards()}
+$('backB').onclick=back;
+function intro(id,go){const t=TESTS.find(x=>x[0]===id);S().innerHTML='<div class="big">'+t[1]+'</div><h1>'+t[2]+'</h1><p class="sub">'+t[3]+'</p><button class="go" id="startT">▶ Start</button>';$('startT').onclick=go}
+function result(id,val,line){const t=TESTS.find(x=>x[0]===id),k=bestKey(id),old=+store.get(k)||0,better=!old||(LOW[id]?val<old:val>old);if(better&&val>0)store.set(k,val);
+ S().innerHTML='<div style="font-size:54px">'+t[1]+'</div><p class="sub" style="margin:0">'+t[2]+'</p><div class="big">'+val+' <span style="font-size:.4em">'+t[4]+'</span></div><p class="sub">'+(line||'')+(better&&old?' · new personal best!':old?' · your best: '+old+' '+t[4]:'')+'</p><p id="saveT"></p><div style="display:flex;gap:10px"><button class="go" id="againT">↻ Try again</button><button class="go g" id="allT">All tests</button></div>';
+ $('againT').onclick=()=>open(id);$('allT').onclick=back;beep(660,.12);setTimeout(()=>beep(990,.15),120);submit(id,val)}
+async function submit(id,val){const tok=store.get('sir_tok');if(!(val>0))return;if(!tok){$('saveT').textContent='Log in on play2d to put your result on the leaderboard.';return}
+ try{const r=await (await fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({id:'brain',mode:id,score:Math.round(val)})})).json();$('saveT').textContent=r.err?r.err:r.better?'🏆 New best on the leaderboard! (#'+r.rank+')':'Saved to the leaderboard';try{window.parent.postMessage({t:'scores',id:'brain'},'*')}catch(e){}}catch(e){}}
+let sid=0;const later=(fn,ms)=>{const my=sid;return setTimeout(()=>{if(my===sid)fn()},ms)};
+const R={};
+// ---------- Reaction time ----------
+R.reaction=()=>intro('reaction',()=>{let n=0,times=[],st='wait',to=0,t0=0;S().innerHTML='<div id="rt"></div>';const el=$('rt');
+ const set=(bg,big,small)=>{el.style.background=bg;el.innerHTML='<div class="big">'+big+'</div><p class="sub">'+small+'</p>'};
+ const arm=()=>{st='wait';set('#c4372f','Wait for green…','Attempt '+(n+1)+' of 5');to=later(()=>{st='go';t0=performance.now();set('#2fbf6b','CLICK!','');beep(880,.08)},1200+Math.random()*2800)};
+ el.onpointerdown=()=>{if(st==='wait'){clearTimeout(to);st='early';set('#2a3a6a','Too soon!','Click to try again');beep(160,.2,'sawtooth')}else if(st==='early'){arm()}else if(st==='go'){const ms=Math.round(performance.now()-t0);times.push(ms);n++;st='shown';set('#2a3a6a',ms+' ms',n<5?'Click to keep going':'');beep(660,.08);if(n>=5)later(()=>result('reaction',Math.round(times.reduce((a,b)=>a+b)/5),'Average of 5: '+times.join(', ')+' ms'),900)}else if(st==='shown')arm()};
+ arm();cleanup=()=>clearTimeout(to)});
+// ---------- Aim trainer ----------
+R.aim=()=>intro('aim',()=>{let left=30,t0=0,last=0;S().innerHTML='<div id="aim"><div class="stats" style="position:absolute;top:8px;left:0;right:0"><div>Targets left<b id="aL">30</b></div></div></div>';const box=$('aim');
+ const place=()=>{const t=document.createElement('div');t.className='t';const W=box.clientWidth,H=box.clientHeight;t.style.left=(60+Math.random()*(W-120))+'px';t.style.top=(90+Math.random()*(H-150))+'px';
+  t.onpointerdown=e=>{e.stopPropagation();t.remove();beep(500+(30-left)*15,.05,'triangle');if(!t0)t0=performance.now();left--;$('aL').textContent=left;if(left<=0){const avg=Math.round((performance.now()-t0)/29);result('aim',avg,'Average time per target')}else place()};box.appendChild(t)};place()});
+// ---------- Sequence memory ----------
+R.sequence=()=>intro('sequence',()=>{let seq=[],pos=0,lvl=1,busy=true;S().innerHTML='<div class="stats"><div>Level<b id="sq">1</b></div></div><div class="tiles" id="tg" style="grid-template-columns:repeat(3,min(26vw,110px))"></div>';
+ const tiles=[...Array(9)].map((_,i)=>{const d=document.createElement('div');d.className='tile';d.style.aspectRatio='1';d.onpointerdown=()=>tap(i);$('tg').appendChild(d);return d});
+ const flash=(i,cls,ms)=>{tiles[i].classList.add(cls);later(()=>tiles[i].classList.remove(cls),ms)};
+ const play=()=>{busy=true;seq.push(Math.floor(Math.random()*9));let k=0;const step=()=>{if(k>=seq.length){busy=false;pos=0;return}flash(seq[k],'on',380);beep(300+seq[k]*60,.2);k++;later(step,560)};later(step,600)};
+ const tap=i=>{if(busy)return;if(i===seq[pos]){flash(i,'ok',180);beep(300+i*60,.1);pos++;if(pos>=seq.length){lvl++;$('sq').textContent=lvl;play()}}else{flash(i,'bad',500);busy=true;later(()=>result('sequence',lvl-1,'You remembered '+(lvl-1)+' steps'),700)}};play()});
+// ---------- Number memory ----------
+R.number=()=>intro('number',()=>{let lvl=1,num='';const show=()=>{num=String(Math.floor(Math.random()*9)+1)+[...Array(lvl-1)].map(()=>Math.floor(Math.random()*10)).join('');
+  S().innerHTML='<div class="stats"><div>Level<b>'+lvl+'</b></div></div><div class="big" style="letter-spacing:4px;word-break:break-all;max-width:92vw">'+num+'</div><div style="width:min(80vw,420px);height:8px;background:rgba(255,255,255,.15);border-radius:4px"><div id="bar" style="height:100%;width:100%;background:var(--b);border-radius:4px;transition:width linear"></div></div>';
+  const ms=1300+lvl*600;requestAnimationFrame(()=>{$('bar').style.transitionDuration=ms+'ms';$('bar').style.width='0%'});later(ask,ms)};
+ const ask=()=>{S().innerHTML='<p class="sub">What was the number?</p><input class="num" id="ni" inputmode="numeric" autocomplete="off"><button class="go" id="nok">Submit</button>';const i=$('ni');i.focus();const go=()=>{if(i.value.trim()===num){beep(880,.1);lvl++;show()}else{S().innerHTML='<p class="sub">Number</p><div class="big" style="font-size:40px">'+num+'</div><p class="sub">You typed</p><div class="big" style="font-size:40px;color:#ff8a8a;text-decoration:line-through">'+(i.value||'—')+'</div>';later(()=>result('number',lvl-1,'You remembered '+(lvl-1)+' digits'),1600)}};
+  $('nok').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()}};show()});
+// ---------- Verbal memory ----------
+R.verbal=()=>intro('verbal',()=>{const seen=new Set(),pool=[...WORDS].sort(()=>Math.random()-.5);let lives=3,score=0,cur='';
+ const next=()=>{const old=[...seen];cur=old.length>2&&Math.random()<.42?old[Math.floor(Math.random()*old.length)]:pool.pop()||old[0];
+  S().innerHTML='<div class="stats"><div>Lives<b>'+'❤️'.repeat(lives)+'</b></div><div>Score<b>'+score+'</b></div></div><div class="big" style="margin:30px 0">'+cur+'</div><div style="display:flex;gap:12px"><button class="go" id="vS">SEEN</button><button class="go" id="vN" style="background:var(--b);color:#fff;box-shadow:0 5px 0 #138a75">NEW</button></div>';
+  $('vS').onclick=()=>ans(true);$('vN').onclick=()=>ans(false)};
+ const ans=s=>{const right=seen.has(cur)===s;seen.add(cur);if(right){score++;beep(700,.06)}else{lives--;beep(180,.2,'sawtooth')}if(lives<=0)return result('verbal',score,'words before 3 mistakes');next()};next()});
+// ---------- Chimp test ----------
+R.chimp=()=>intro('chimp',()=>{let n=4,strikes=0,best=0;const round=()=>{S().innerHTML='<div class="stats"><div>Numbers<b>'+n+'</b></div><div>Strikes<b>'+strikes+'/3</b></div></div><div class="chimp" id="cb"></div>';const box=$('cb'),W=box.clientWidth,H=box.clientHeight;
+  const cols=Math.floor(W/70),rows=Math.floor(H/70),cells=[...Array(cols*rows).keys()].sort(()=>Math.random()-.5).slice(0,n);let next=1;
+  cells.forEach((c,k)=>{const d=document.createElement('div');d.textContent=k+1;d.style.left=(c%cols)*70+(W-cols*70)/2+5+'px';d.style.top=Math.floor(c/cols)*70+5+'px';
+   d.onpointerdown=()=>{if(k+1===next){d.style.visibility='hidden';beep(400+next*40,.06);if(next===1)box.querySelectorAll('div').forEach(x=>x.classList.add('hid'));next++;if(next>n){best=n;n++;later(round,300)}}else{strikes++;beep(160,.25,'sawtooth');if(strikes>=3)return result('chimp',best,'numbers in a row');later(round,500)}};box.appendChild(d)})};round()});
+// ---------- Visual memory ----------
+R.visual=()=>intro('visual',()=>{let lvl=1,lives=3;const round=()=>{const size=Math.min(7,3+Math.floor((lvl+1)/3)),cnt=lvl+2,cells=[...Array(size*size).keys()].sort(()=>Math.random()-.5).slice(0,cnt),hit=new Set();let miss=0,busy=true;
+  S().innerHTML='<div class="stats"><div>Level<b>'+lvl+'</b></div><div>Lives<b>'+'❤️'.repeat(lives)+'</b></div></div><div class="tiles" id="vg" style="grid-template-columns:repeat('+size+',min('+(78/size)+'vw,'+Math.floor(420/size)+'px))"></div>';
+  const tiles=[...Array(size*size)].map((_,i)=>{const d=document.createElement('div');d.className='tile';d.style.aspectRatio='1';$('vg').appendChild(d);d.onpointerdown=()=>{if(busy||hit.has(i)||d.classList.contains('bad'))return;
+    if(cells.includes(i)){hit.add(i);d.classList.add('on');beep(600,.05);if(hit.size===cnt){busy=true;lvl++;later(round,500)}}else{d.classList.add('bad');miss++;beep(200,.12,'sawtooth');if(miss>=3){busy=true;lives--;if(lives<=0)return later(()=>result('visual',lvl-1,'levels cleared'),500);later(round,700)}}};return d});
+  later(()=>{cells.forEach(i=>tiles[i].classList.add('on'));later(()=>{cells.forEach(i=>tiles[i].classList.remove('on'));busy=false},1000)},500)};round()});
+// ---------- Typing ----------
+R.typing=()=>intro('typing',()=>{const text=[...Array(60)].map(()=>WORDS[Math.floor(Math.random()*WORDS.length)]).join(' ');let typed='',t0=0,timer=0,done=false;
+ S().innerHTML='<div class="stats"><div>Time<b id="tt">30</b></div><div>WPM<b id="tw">0</b></div></div><div id="typeBox"></div><input id="ti" autocomplete="off" autocapitalize="off" spellcheck="false" style="position:absolute;opacity:0;pointer-events:none"><p class="sub">Just start typing.</p>';
+ const ti=$('ti');ti.focus();$('typeBox').onclick=()=>ti.focus();
+ const paint=()=>{let h='';for(let i=0;i<Math.min(text.length,typed.length+120);i++){const c=text[i],cls=i<typed.length?(typed[i]===c?'ok':'no'):(i===typed.length?'cur':'');h+=cls?'<span class="'+cls+'">'+(c===' '&&cls==='no'?'_':c)+'</span>':c}$('typeBox').innerHTML=h};
+ const wpm=()=>{let ok=0;for(let i=0;i<typed.length;i++)if(typed[i]===text[i])ok++;const min=Math.max(.05,(performance.now()-t0)/60000);return Math.round(ok/5/min)};
+ const finish=()=>{if(done)return;done=true;clearInterval(timer);let ok=0;for(let i=0;i<typed.length;i++)if(typed[i]===text[i])ok++;const acc=typed.length?Math.round(ok/typed.length*100):0;result('typing',wpm(),acc+'% accuracy')};
+ ti.oninput=()=>{if(done)return;if(!t0){t0=performance.now();timer=setInterval(()=>{const left=30-Math.floor((performance.now()-t0)/1000);$('tt').textContent=Math.max(0,left);$('tw').textContent=wpm();if(left<=0)finish()},200)}typed=ti.value;paint()};
+ paint();cleanup=()=>clearInterval(timer)});
+window.__brain={open,back,R};
+// ---- dev mode cheats (admins only, see /js/dev.js) ----
+const devReady=()=>{if(!window.DEV)return setTimeout(devReady,200);DEV.add('Clear my personal bests',()=>{for(const [id] of TESTS)store.set(bestKey(id),'');paintCards()})};devReady();
+paintCards();
+})();
+</script>
+<script src="/js/dev.js"></script>
+</body>
+</html>

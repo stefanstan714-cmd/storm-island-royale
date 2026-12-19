@@ -1,0 +1,156 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Word Rush · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0e1322;color:#eef2ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+body{background:radial-gradient(circle at 50% 0%,#1d3350,#0b0f1c 70%)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;flex-wrap:wrap}
+#hud a,#hud .pill{background:rgba(8,12,28,.72);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#wrap{position:absolute;inset:52px 0 0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 12px calc(12px + env(safe-area-inset-bottom));overflow:hidden}
+#cur{min-height:40px;font:900 clamp(20px,6vw,30px) Nunito,sans-serif;letter-spacing:.1em;color:#9ff3ff;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#cur.bad{color:#ff6b6b}#cur.good{color:#6ee07a}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(6px,1.6vmin,10px);touch-action:none}
+.cell{width:clamp(56px,17vmin,86px);height:clamp(56px,17vmin,86px);border-radius:14px;background:linear-gradient(180deg,#2c3758,#1b2238);
+ border:2px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;flex-direction:column;
+ font:900 clamp(22px,6.4vmin,34px) Nunito,sans-serif;color:#fff;cursor:pointer;position:relative;transition:transform .08s,background .08s}
+.cell small{position:absolute;right:6px;bottom:3px;font-size:10px;opacity:.45;font-weight:800}
+.cell.on{background:linear-gradient(180deg,#5b7cff,#3448c4);transform:scale(1.06);border-color:#9ff3ff}
+.cell.used{opacity:.45}
+#found{width:min(560px,96vw);flex:1;overflow-y:auto;display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start;justify-content:center;padding:2px}
+#found span{background:rgba(255,255,255,.09);border-radius:8px;padding:3px 9px;font-weight:800;font-size:12px}
+#found span b{color:#ffd23f;margin-left:5px}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(6,10,22,.86)}
+#ov.hide{display:none}
+.card{width:min(460px,94vw);max-height:92vh;overflow:auto;background:rgba(14,20,42,.96);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:22px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#4fd8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.84;font-size:14px;line-height:1.5}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#4fd8ff,#1b9bdc);color:#04212e;cursor:pointer;box-shadow:0 8px 0 #0d5f8c}
+.card button:active{transform:translateY(3px);box-shadow:0 5px 0 #0d5f8c}
+.card button.alt{background:linear-gradient(180deg,#9f7bff,#6a42d8);color:#fff;box-shadow:0 8px 0 #3f2690;margin-left:8px}
+.wl{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px;max-height:150px;overflow:auto}
+.wl span{background:rgba(255,255,255,.08);border-radius:7px;padding:2px 7px;font-size:11px;font-weight:800}
+</style></head><body>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">⏱ <b id="tm">1:30</b></div><div class="pill">Score <b id="sc">0</b></div><div class="pill">Words <b id="wc">0</b></div><div class="sp"></div><div class="pill" id="dayP">Daily</div></div>
+<div id="wrap"><div id="cur">&nbsp;</div><div id="grid"></div><div id="found"></div></div>
+<div id="ov"><div class="card" id="c0">
+<h1>WORD RUSH</h1>
+<p>Find as many words as you can in 90 seconds. Letters must touch — sideways, up, down or diagonally.</p>
+<p style="font-size:13px;opacity:.72">Longer words are worth a lot more. Everyone in the world gets the same board today, so your score is a fair fight.</p>
+<p id="load" style="color:#9ff3ff;font-weight:900">Loading dictionary…</p>
+<button id="go" disabled>Start</button><button class="alt" id="rnd" disabled>Random board</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i);
+const VAL={3:100,4:200,5:400,6:700,7:1100,8:1600};
+// Boggle-style dice keep the board playable
+const DICE=['aaeegn','abbjoo','achops','affkps','aoottw','cimotu','deilrx','delrvy','distty','eeghnw','eeinsu','ehrtvw','eiosst','elrtty','himnqu','hlnnrz'];
+let DICT=null,board=[],sel=[],found=new Map(),score=0,left=90,st='menu',daily=true,t0=0,timer=null,valid=new Set();
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function todaySeed(){const d=new Date();return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()}
+function make(seed){
+ const r=rng(seed),d=DICE.slice();
+ for(let i=d.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+ return d.map(f=>f[Math.floor(r()*6)])}
+function neighbours(i){const x=i%4,y=(i/4)|0,out=[];
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;
+  const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>3||ny>3)continue;out.push(ny*4+nx)}return out}
+function solve(){ // every word findable on this board, for the end screen
+ const out=new Set();
+ const walk=(i,pre,used)=>{
+  const w=pre+board[i];
+  if(!DICT.pre.has(w))return;
+  if(w.length>=3&&DICT.set.has(w))out.add(w);
+  if(w.length>=8)return;
+  for(const n of neighbours(i))if(!used.has(n)){used.add(n);walk(n,w,used);used.delete(n)}};
+ for(let i=0;i<16;i++)walk(i,'',new Set([i]));
+ return [...out].sort((a,b)=>b.length-a.length||a.localeCompare(b))}
+function draw(){
+ const g=$('grid');g.textContent='';
+ board.forEach((ch,i)=>{
+  const d=document.createElement('div');d.className='cell';d.dataset.i=i;
+  d.innerHTML=(ch==='q'?'Qu':ch.toUpperCase())+'<small>'+(VAL[3]/100)+'</small>';
+  d.querySelector('small').textContent={a:1,e:1,i:1,o:1,u:1,l:1,n:1,s:1,t:1,r:1}[ch]?'1':{d:2,g:2}[ch]?'2':{b:3,c:3,m:3,p:3}[ch]?'3':{f:4,h:4,v:4,w:4,y:4}[ch]?'4':'5';
+  g.appendChild(d)})
+}
+function word(){return sel.map(i=>board[i]==='q'?'qu':board[i]).join('')}
+function paint(){
+ for(const c of $('grid').children)c.classList.toggle('on',sel.includes(+c.dataset.i));
+ const w=word();$('cur').textContent=w?w.toUpperCase():' ';
+ $('cur').className=''}
+function commit(){
+ const w=word();paintClear();
+ if(w.length<3){sel=[];paint();return}
+ const c=$('cur');c.textContent=w.toUpperCase();
+ if(found.has(w)){c.className='bad';c.textContent=w.toUpperCase()+' · already found'}
+ else if(!DICT.set.has(w)){c.className='bad';c.textContent=w.toUpperCase()+' · not a word'}
+ else{const v=VAL[Math.min(8,w.length)]||1600;found.set(w,v);score+=v;c.className='good';c.textContent=w.toUpperCase()+' +'+v;
+  const s=document.createElement('span');s.innerHTML=w.toUpperCase()+'<b>'+v+'</b>';$('found').prepend(s);
+  $('sc').textContent=score.toLocaleString();$('wc').textContent=found.size}
+ sel=[];setTimeout(()=>{if(st==='play'){for(const q of $('grid').children)q.classList.remove('on')}},60)}
+function paintClear(){}
+// input: click or drag across the letters
+let dragging=false;
+const cellAt=(x,y)=>{const e=document.elementFromPoint(x,y);return e&&e.classList.contains('cell')?+e.dataset.i:-1};
+function add(i){
+ if(i<0||st!=='play')return;
+ if(sel.length&&sel[sel.length-1]===i)return;
+ const k=sel.indexOf(i);
+ if(k>=0){sel=sel.slice(0,k+1);paint();return}
+ if(sel.length&&!neighbours(sel[sel.length-1]).includes(i))return;
+ sel.push(i);paint()}
+$('grid').addEventListener('pointerdown',e=>{if(st!=='play')return;dragging=true;sel=[];add(cellAt(e.clientX,e.clientY));e.preventDefault()});
+addEventListener('pointermove',e=>{if(dragging)add(cellAt(e.clientX,e.clientY))});
+addEventListener('pointerup',()=>{if(dragging){dragging=false;commit()}});
+addEventListener('keydown',e=>{if(st!=='play')return;
+ if(e.key==='Enter')commit();
+ else if(e.key==='Backspace'){sel.pop();paint()}
+ else if(e.key==='Escape'){sel=[];paint()}});
+function tick(){
+ left=Math.max(0,90-(Date.now()-t0)/1000);
+ $('tm').textContent=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+ if(left<=0){clearInterval(timer);over()}}
+function start(dly){
+ daily=dly;board=make(dly?todaySeed():(Math.random()*1e9)|0);
+ sel=[];found=new Map();score=0;$('sc').textContent=0;$('wc').textContent=0;$('found').textContent='';
+ $('dayP').textContent=dly?'Daily board':'Random board';
+ draw();st='play';$('ov').classList.add('hide');t0=Date.now();clearInterval(timer);timer=setInterval(tick,200);tick()}
+function over(){
+ st='over';const all=solve();
+ const missed=all.filter(w=>!found.has(w)).slice(0,40);
+ const best=all[0]||'';
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>TIME</h1>'+
+  '<p>You found <b style="color:#fff">'+found.size+'</b> of <b>'+all.length+'</b> words on this board.</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p>'+
+  '<p id="saveT" style="min-height:1.3em"></p>'+
+  (best?'<p style="font-size:13px;opacity:.75">Longest word here was <b style="color:#ffd23f">'+best.toUpperCase()+'</b></p>':'')+
+  (missed.length?'<p style="font-size:13px;opacity:.7;margin-top:10px">You missed</p><div class="wl">'+missed.map(w=>'<span>'+w.toUpperCase()+'</span>').join('')+'</div>':'')+
+  '<button id="again">'+(daily?'Random board':'Play again')+'</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=()=>start(false);
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score)}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'wordrush',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'wordrush'},'*')}catch(e){}}).catch(()=>{})}
+fetch('/words.txt').then(r=>r.text()).then(t=>{
+ const set=new Set(t.split('\n').filter(Boolean));
+ const pre=new Set();for(const w of set)for(let i=1;i<=w.length;i++)pre.add(w.slice(0,i));
+ DICT={set,pre};$('load').textContent=set.size.toLocaleString()+' words loaded';
+ $('go').disabled=false;$('rnd').disabled=false}).catch(()=>{$('load').textContent='Could not load the dictionary.'});
+$('go').onclick=()=>start(true);$('rnd').onclick=()=>start(false);
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('+60 seconds',()=>{t0+=60000});
+ DEV.add('Reveal 5 words',()=>{if(!DICT)return;const all=solve().filter(w=>!found.has(w)).slice(0,5);
+  for(const w of all){const v=VAL[Math.min(8,w.length)]||1600;found.set(w,v);score+=v;
+   const s=document.createElement('span');s.innerHTML=w.toUpperCase()+'<b>'+v+'</b>';$('found').prepend(s)}
+  $('sc').textContent=score.toLocaleString();$('wc').textContent=found.size});
+ DEV.add('End now',()=>{if(st==='play'){clearInterval(timer);over()}})};dr();
+window.__word={get st(){return st},get score(){return score},start,get board(){return board},solve};
+})();
+</script></body></html>

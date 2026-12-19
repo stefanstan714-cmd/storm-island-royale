@@ -1,0 +1,281 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Trap Floor · play2d</title>
+<!--ADS_HEAD-->
+<style>
+:root{--ink:#eef1ff;--bg:#10101c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left)) 8px calc(10px + env(safe-area-inset-right));pointer-events:none;z-index:3;flex-wrap:wrap}
+#hud a,#hud .pill{pointer-events:auto;background:rgba(10,12,26,.72);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none;display:flex;gap:6px;align-items:center}
+#hud .pill b{color:#ffd23f}
+.sp{flex:1}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 35%,#2a1c4d,#0a0a14 70%)}
+#ov.hide{display:none}
+.card{width:min(460px,94vw);background:rgba(14,16,34,.9);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:22px;text-align:center;box-shadow:0 30px 70px rgba(0,0,0,.6)}
+.card h1{margin:0 0 6px;font-size:clamp(30px,8vw,48px);font-weight:900;letter-spacing:-.02em;background:linear-gradient(180deg,#fff,#ff6b6b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.82;line-height:1.5;font-size:14px}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#ff8a5b,#ff4d4d);color:#fff;cursor:pointer;box-shadow:0 8px 0 #a4232c}
+.card button:active{transform:translateY(3px);box-shadow:0 5px 0 #a4232c}
+.card button.alt{background:linear-gradient(180deg,#6f8dff,#4255d8);box-shadow:0 8px 0 #2a3480;margin-left:8px}
+.keys{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:10px;font-size:12px;opacity:.72}
+.keys i{font-style:normal;border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:3px 8px}
+#tc{position:fixed;inset:0;z-index:4;pointer-events:none;display:none}
+#tc.on{display:block}
+#tc button{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(12,14,30,.55);color:#fff;font:900 30px Nunito,sans-serif;pointer-events:auto;touch-action:none}
+#tc button:active{background:rgba(120,140,255,.5)}
+#bl{left:calc(16px + env(safe-area-inset-left))}#br{left:calc(112px + env(safe-area-inset-left))}
+#bj{right:calc(16px + env(safe-area-inset-right));width:104px;height:104px;background:rgba(255,120,80,.45)}
+#msg{position:fixed;left:0;right:0;top:46%;text-align:center;font:900 clamp(22px,6vw,40px) Nunito,sans-serif;z-index:5;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.5);opacity:0;transition:opacity .2s}
+#msg.on{opacity:1}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">Level <b id="lv">1</b>/12</div><div class="pill">Deaths <b id="dt">0</b></div><div class="pill">Time <b id="tm">0:00</b></div><div class="sp"></div><div class="pill" id="hiP">Best <b id="hi">—</b></div></div>
+<div id="msg"></div>
+<div id="tc"><button id="bl">◀</button><button id="br">▶</button><button id="bj">▲</button></div>
+<div id="ov"><div class="card" id="cardIn">
+<h1>TRAP FLOOR</h1>
+<p>Twelve rooms. The door is always right there. The floor is not your friend.</p>
+<p style="opacity:.6;font-size:13px">Every room hides a new lie: floors that vanish, spikes that wait, ceilings that fall. Learn it, die, beat it.</p>
+<div class="keys"><i>← →</i><i>A D</i><i>Space / ↑ jump</i><i>R restart room</i></div>
+<button id="go">Enter the first room</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d');
+const TS=40,COLS=32,ROWS=13,W=COLS*TS,H=ROWS*TS;
+let sc=1,ox=0,oy=0;
+function rs(){const w=innerWidth,h=innerHeight;sc=Math.min(w/W,h/H);cv.width=w*devicePixelRatio;cv.height=h*devicePixelRatio;cv.style.width=w+'px';cv.style.height=h+'px';ox=(w-W*sc)/2;oy=(h-H*sc)/2}
+rs();addEventListener('resize',rs);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,R=(a,b)=>a+Math.random()*(b-a);
+
+// ---------- levels: # solid, . air, S start, E exit, ^ spike, v ceiling spike, T trap floor (vanishes), D drop block, M moving block, F fake exit, B bounce
+const LV=[
+ {n:'Warm up',m:['................................','................................','................................','................................','................................','....S.......................E...','########################...#####','################################','################################','################################','################################','################################','################################'],t:[]},
+ {n:'Mind the gap',m:['................................','................................','................................','................................','............TTTT............E...','....S.......................#...','#########...........############','#########...........############','#########...........############','################################','################################','################################','################################'],t:['The floor is a suggestion']},
+ {n:'Look up',m:['................................','................................','.........vvvv...................','................................','................................','....S.......................E...','################################','################################','################################','################################','################################','################################','################################'],t:['Spikes fall when you pass']},
+ {n:'Hole in one',m:['................................','................................','................................','................................','................................','....S.........TT............E...','##########....##############.###','##########....##########^^^^.###','##########....##################','##########^^^^##################','################################','################################','################################'],t:[]},
+ {n:'Not that door',m:['................................','................................','................................','................................','............................F...','....S.......................#...','#########..........#############','#########..........#############','....E..............#############','#########..........#############','################################','################################','################################'],t:['That exit is a liar']},
+ {n:'Ceiling drop',m:['................................','................................','....DDDD....DDDD....DDDD........','................................','................................','....S.......................E...','################################','################################','################################','################################','################################','################################','################################'],t:['Run. Do not stop.']},
+ {n:'Tight squeeze',m:['................................','................................','................................','..........######................','....S.....^^^^^^............E...','########..........##############','########..........##############','########..^^^^^^^^##############','################################','################################','################################','################################','################################'],t:[]},
+ {n:'Bounce',m:['................................','................................','................................','............................E...','...........................#####','....S..........................#','#####....BB.......BB...........#','#####..........................#','#####^^^^^^^^^^^^^^^^^^^^^^^^^^#','################################','################################','################################','################################'],t:['Springs. Trust them. Mostly.']},
+ {n:'Floor is lava',m:['................................','................................','................................','................................','....S..TTTT..TTTT..TTTT.....E...','#####..####..####..####..#######','#####..####..####..####..#######','#####^^####^^####^^####^^#######','################################','################################','################################','################################','################################'],t:[]},
+ {n:'Crusher',m:['................................','....DDDDDDDDDDDDDDDDDDDDDDDD....','................................','................................','................................','....S.......................E...','#####...####...####...##########','#####...####...####...##########','#####^^^####^^^####^^^##########','################################','################################','################################','################################'],t:['Everything comes down']},
+ {n:'The long con',m:['................................','................................','.....vvvv......vvvv.............','................................','....S..TTTT.........TTTT....E...','#####..####....######..####.####','#####..####....######..####.####','#####^^####^^^^######^^####^####','################################','################################','################################','################################','################################'],t:[]},
+ {n:'Goodbye',m:['................................','....DDDDDDDD........DDDDDDDD....','................................','..........vvvvvvvvvv............','....S..TTTTTTTTTTTTTTTTTT...E...','#####..##################...####','#####..##################...####','#####^^^^^^^^^^^^^^^^^^^^^^^####','################################','################################','################################','################################','################################'],t:['Good luck.']}
+];
+
+let lv=0,grid=[],traps=[],deaths=0,t0=0,tsec=0,P=null,parts=[],shake=0,state='menu',best=null,msgT=0,won=false;
+const keys={},touch={l:0,r:0,j:0};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;if(k===' '||k==='arrowup'||k==='arrowdown')e.preventDefault();if(k==='r'&&state==='play')die(true)});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+const bind=(id,f)=>{const b=$(id);const on=e=>{e.preventDefault();f(1)},off=e=>{e.preventDefault();f(0)};
+ b.addEventListener('touchstart',on,{passive:false});b.addEventListener('touchend',off);b.addEventListener('touchcancel',off);
+ b.addEventListener('mousedown',on);b.addEventListener('mouseup',off);b.addEventListener('mouseleave',off)};
+bind('bl',v=>touch.l=v);bind('br',v=>touch.r=v);bind('bj',v=>touch.j=v);
+if(matchMedia('(pointer:coarse)').matches)$('tc').classList.add('on');
+
+function load(i){
+ lv=i;const L=LV[i];grid=L.m.map(r=>r.split(''));traps=[];won=false;
+ let sx=80,sy=80;
+ for(let r=0;r<grid.length;r++)for(let c=0;c<grid[r].length;c++){
+  const ch=grid[r][c];
+  if(ch==='S'){sx=c*TS+TS/2;sy=r*TS+TS/2;grid[r][c]='.'}
+  else if(ch==='T'){traps.push({t:'fall',c,r,st:0});grid[r][c]='t'}
+  else if(ch==='v'){traps.push({t:'drop',c,r,y:r*TS,st:0});grid[r][c]='.'}
+  else if(ch==='D'){traps.push({t:'crush',c,r,y:r*TS,st:0});grid[r][c]='.'}
+  else if(ch==='F'){traps.push({t:'fake',c,r});grid[r][c]='.'}
+ }
+ P={x:sx,y:sy,w:22,h:30,vx:0,vy:0,on:0,coy:0,jb:0,face:1,dead:0,anim:0,sq:1};
+ parts=[];shake=0;
+ $('lv').textContent=i+1;
+ if(L.t&&L.t.length)say(L.t[0]);
+}
+function say(t){const m=$('msg');m.textContent=t;m.classList.add('on');msgT=2.2}
+function solid(c,r){if(r<0||r>=grid.length||c<0||c>=COLS)return c<0||c>=COLS;const ch=grid[r]&&grid[r][c];return ch==='#'||ch==='t'||ch==='B'}
+function at(c,r){return (grid[r]&&grid[r][c])||'.'}
+function hitAny(px,py,pw,ph,f){
+ const c0=Math.floor((px-pw/2)/TS),c1=Math.floor((px+pw/2-.01)/TS),r0=Math.floor((py-ph/2)/TS),r1=Math.floor((py+ph/2-.01)/TS);
+ for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)if(f(c,r))return true;return false}
+function burst(px,py,col,n){for(let i=0;i<n;i++)parts.push({x:px,y:py,vx:R(-180,180),vy:R(-260,60),l:R(.4,.9),c:col,s:R(2,5)})}
+function die(quiet){
+ if(P.dead)return;P.dead=1;deaths++;$('dt').textContent=deaths;shake=14;
+ burst(P.x,P.y,'#ff5566',26);
+ setTimeout(()=>{if(state==='play')load(lv)},520)}
+function win(){
+ if(won)return;won=true;burst(P.x,P.y,'#6fe08a',30);shake=6;
+ if(lv+1>=LV.length){state='done';setTimeout(finish,600)}
+ else setTimeout(()=>{if(state==='play')load(lv+1)},420)}
+
+function step(dt){
+ if(state!=='play')return;
+ tsec=(Date.now()-t0)/1000;$('tm').textContent=Math.floor(tsec/60)+':'+String(Math.floor(tsec%60)).padStart(2,'0');
+ if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').classList.remove('on')}
+ const p=P;
+ if(!p.dead){
+  const L=(keys.a||keys.arrowleft||touch.l)?1:0,Rk=(keys.d||keys.arrowright||touch.r)?1:0;
+  const want=(Rk-L)*230;
+  p.vx+=(want-p.vx)*Math.min(1,dt*(p.on?18:8));
+  if(Rk-L)p.face=Rk-L;
+  const jp=(keys[' ']||keys.w||keys.arrowup||touch.j)?1:0;
+  if(jp&&!p.jp)p.jb=.12;p.jp=jp;
+  p.jb-=dt;p.coy-=dt;
+  if(p.jb>0&&p.coy>0&&!devNoJump){p.vy=-470;p.coy=0;p.jb=0;p.sq=.7;burst(p.x,p.y+p.h/2,'#9fb4ff',5)}
+  if(!jp&&p.vy<-180)p.vy+=1500*dt;
+  p.vy+=1700*dt;if(p.vy>900)p.vy=900;
+  // x
+  p.x+=p.vx*dt;
+  if(hitAny(p.x,p.y,p.w,p.h,solid)){const d=p.vx>0?-1:1;while(hitAny(p.x,p.y,p.w,p.h,solid))p.x+=d;p.vx=0}
+  // y
+  p.y+=p.vy*dt;p.on=0;
+  if(hitAny(p.x,p.y,p.w,p.h,solid)){const d=p.vy>0?-1:1;while(hitAny(p.x,p.y,p.w,p.h,solid))p.y+=d;
+   if(p.vy>0){p.on=1;p.coy=.1;if(p.vy>500){p.sq=.76;burst(p.x,p.y+p.h/2,'#59607f',4)}}
+   p.vy=0}
+  p.sq+=(1-p.sq)*Math.min(1,dt*12);
+  p.anim+=Math.abs(p.vx)*dt*.05;
+  if(p.y>H+60||p.y<-200)die();
+  // spikes
+  if(hitAny(p.x,p.y,p.w*.7,p.h*.8,(c,r)=>at(c,r)==='^')&&!devGod)die();
+  // triggers
+  const pc=Math.floor(p.x/TS),pr=Math.floor(p.y/TS);
+  for(const tr of traps){
+   if(tr.t==='fall'){
+    if(tr.st===0&&pr>=tr.r-1&&pr<=tr.r&&Math.abs(pc-tr.c)<1){tr.st=.001}
+    if(tr.st>0){tr.st+=dt;if(tr.st>.18&&grid[tr.r][tr.c]==='t'){grid[tr.r][tr.c]='.';burst(tr.c*TS+20,tr.r*TS+20,'#7a5a3a',8);shake=Math.max(shake,5)}}
+   }else if(tr.t==='drop'){
+    if(tr.st===0&&Math.abs(pc-tr.c)<=1&&pr>tr.r){tr.st=.001}
+    if(tr.st>0){tr.st+=dt;tr.y+=Math.min(900,(tr.st-.1)*1800)*dt;
+     if(!devGod&&Math.abs(p.x-(tr.c*TS+20))<22&&Math.abs(p.y-(tr.y+16))<24)die()}
+   }else if(tr.t==='crush'){
+    if(tr.st===0&&Math.abs(pc-tr.c)<=1){tr.st=.001}
+    if(tr.st>0){tr.st+=dt;if(tr.st>.25)tr.y+=1400*dt;
+     if(!devGod&&Math.abs(p.x-(tr.c*TS+20))<24&&Math.abs(p.y-(tr.y+20))<26)die();
+     const gr=Math.floor((tr.y+40)/TS);if(solid(tr.c,gr)&&tr.y+40>=gr*TS){tr.y=gr*TS-40;tr.land=1}}
+   }
+  }
+  // bounce pads
+  if(hitAny(p.x,p.y+2,p.w*.8,p.h,(c,r)=>at(c,r)==='B')&&p.vy>=0){p.vy=-640;p.sq=.65;burst(p.x,p.y+p.h/2,'#ffd23f',10)}
+  // exit
+  if(hitAny(p.x,p.y,p.w,p.h,(c,r)=>at(c,r)==='E'))win();
+  for(const tr of traps)if(tr.t==='fake'&&Math.abs(p.x-(tr.c*TS+20))<24&&Math.abs(p.y-(tr.r*TS+20))<26){
+   if(!tr.gone){tr.gone=1;say('Not that one.');burst(tr.c*TS+20,tr.r*TS+20,'#ff5566',14);shake=10}}
+ }
+ for(const q of parts){q.l-=dt;q.vy+=1200*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
+ parts=parts.filter(q=>q.l>0);
+ if(shake>0)shake=Math.max(0,shake-dt*40);
+}
+
+function draw(){
+ const g=x;g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ g.fillStyle='#0a0a14';g.fillRect(0,0,cv.width,cv.height);
+ g.save();g.translate(ox+(shake?R(-shake,shake):0),oy+(shake?R(-shake,shake):0));g.scale(sc,sc);
+ // backdrop
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1d1b38');bg.addColorStop(1,'#120f22');g.fillStyle=bg;g.fillRect(0,0,W,H);   // ART KIT PATCH
+ if(window.ART){
+  ART.tiles(g,0,0,W,H,56,'rgba(30,27,62,0)','rgba(0,0,0,.18)',4);
+  g.fillStyle=ART.grain(g,0.035);g.fillRect(0,0,W,H);
+  ART.toplight(g,W,H,'rgba(190,180,255,',0.06)}
+ g.globalAlpha=.07;g.strokeStyle='#fff';g.lineWidth=1;
+ for(let i=0;i<=COLS;i++){g.beginPath();g.moveTo(i*TS,0);g.lineTo(i*TS,H);g.stroke()}
+ for(let i=0;i<=ROWS;i++){g.beginPath();g.moveTo(0,i*TS);g.lineTo(W,i*TS);g.stroke()}
+ g.globalAlpha=1;
+ // tiles
+ for(let r=0;r<grid.length;r++)for(let c=0;c<COLS;c++){
+  const ch=grid[r][c],px=c*TS,py=r*TS;
+  if(ch==='#'){
+   const gr=g.createLinearGradient(0,py,0,py+TS);gr.addColorStop(0,'#3b3f63');gr.addColorStop(1,'#272a46');
+   g.fillStyle=gr;g.fillRect(px,py,TS,TS);
+   g.fillStyle='rgba(255,255,255,.1)';g.fillRect(px,py,TS,3);
+   g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=1;g.strokeRect(px+.5,py+.5,TS-1,TS-1);
+  }else if(ch==='t'){
+   const tr=traps.find(q=>q.t==='fall'&&q.c===c&&q.r===r);const sh=tr&&tr.st>0?R(-1.5,1.5):0;
+   const gr=g.createLinearGradient(0,py,0,py+TS);gr.addColorStop(0,'#4a4066');gr.addColorStop(1,'#2e2744');
+   g.fillStyle=gr;g.fillRect(px+sh,py,TS,TS);
+   g.strokeStyle='rgba(255,210,63,.25)';g.setLineDash([5,4]);g.strokeRect(px+2.5+sh,py+2.5,TS-5,TS-5);g.setLineDash([]);
+  }else if(ch==='B'){
+   g.fillStyle='#2a2a44';g.fillRect(px,py+18,TS,TS-18);
+   g.fillStyle='#ffd23f';g.beginPath();g.roundRect(px+4,py+10,TS-8,14,5);g.fill();
+   g.fillStyle='rgba(0,0,0,.25)';g.fillRect(px+8,py+15,TS-16,3);
+  }else if(ch==='^'){
+   g.fillStyle='#c9d2ff';for(let i=0;i<4;i++){g.beginPath();g.moveTo(px+i*10,py+TS);g.lineTo(px+i*10+5,py+TS-16);g.lineTo(px+i*10+10,py+TS);g.fill()}
+   g.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<4;i++){g.beginPath();g.moveTo(px+i*10+3,py+TS);g.lineTo(px+i*10+5,py+TS-15);g.lineTo(px+i*10+6,py+TS);g.fill()}
+  }else if(ch==='E'){
+   const pulse=.5+Math.sin(Date.now()/260)*.5;
+   g.save();g.shadowColor='rgba(110,224,138,'+(.4+pulse*.5)+')';g.shadowBlur=24;
+   g.fillStyle='#153a24';g.fillRect(px+4,py-TS+6,TS-8,TS*2-10);
+   g.fillStyle='#6fe08a';g.fillRect(px+7,py-TS+9,TS-14,TS*2-16);
+   g.fillStyle='#153a24';g.font='bold 14px Nunito,sans-serif';g.textAlign='center';g.fillText('EXIT',px+TS/2,py+6);
+   g.restore();g.textAlign='left';
+  }
+ }
+ // traps overlay
+ for(const tr of traps){
+  if(tr.t==='drop'&&tr.st>0){
+   g.fillStyle='#c9d2ff';g.beginPath();g.moveTo(tr.c*TS+4,tr.y);g.lineTo(tr.c*TS+20,tr.y+30);g.lineTo(tr.c*TS+36,tr.y);g.fill();
+   g.fillStyle='rgba(255,255,255,.3)';g.fillRect(tr.c*TS+4,tr.y-6,32,6);
+  }else if(tr.t==='drop'){g.fillStyle='rgba(201,210,255,.22)';g.beginPath();g.moveTo(tr.c*TS+8,tr.y);g.lineTo(tr.c*TS+20,tr.y+20);g.lineTo(tr.c*TS+32,tr.y);g.fill()}
+  if(tr.t==='crush'){
+   const yy=tr.y;g.fillStyle=tr.st>0?'#8e4b6b':'rgba(142,75,107,.3)';
+   g.fillRect(tr.c*TS,yy,TS,40);g.fillStyle='rgba(255,255,255,.15)';g.fillRect(tr.c*TS,yy,TS,4);
+   g.fillStyle='rgba(0,0,0,.3)';g.fillRect(tr.c*TS+4,yy+32,TS-8,6);
+  }
+  if(tr.t==='fake'&&!tr.gone){
+   g.fillStyle='#3a2a2a';g.fillRect(tr.c*TS+4,tr.r*TS-TS+6,TS-8,TS*2-10);
+   g.fillStyle='#6fe08a';g.fillRect(tr.c*TS+7,tr.r*TS-TS+9,TS-14,TS*2-16);
+   g.fillStyle='#153a24';g.font='bold 14px Nunito,sans-serif';g.textAlign='center';g.fillText('EXIT',tr.c*TS+TS/2,tr.r*TS+6);g.textAlign='left';
+  }
+ }
+ // player
+ if(P&&!P.dead){
+  const p=P,sq=p.sq,w=p.w/sq,h=p.h*sq;
+  g.save();g.translate(p.x,p.y);
+  g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.ellipse(0,p.h/2+2,w/2,4,0,0,7);g.fill();
+  const gr=g.createLinearGradient(0,-h/2,0,h/2);gr.addColorStop(0,'#8fd3ff');gr.addColorStop(1,'#4a8df0');
+  g.fillStyle=gr;g.beginPath();g.roundRect(-w/2,-h/2,w,h,6);g.fill();
+  g.strokeStyle='#17204a';g.lineWidth=2.5;g.stroke();
+  g.fillStyle='#17204a';g.fillRect(p.face>0?2:-8,-h/2+8,6,5);g.fillRect(p.face>0?-6:-0,-h/2+8,4,5);
+  g.restore();
+ }
+ for(const q of parts){g.globalAlpha=Math.max(0,q.l);g.fillStyle=q.c;g.fillRect(q.x-q.s/2,q.y-q.s/2,q.s,q.s)}
+ g.globalAlpha=1;
+ g.restore();
+}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+// ---------- flow ----------
+function start(){state='play';deaths=0;$('dt').textContent=0;t0=Date.now();$('ov').classList.add('hide');load(0)}
+function finish(){
+ const score=Math.max(100,12000-deaths*180-Math.floor(tsec)*8);
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>ALL 12 ROOMS</h1><p>You beat the floor.</p>'+
+  '<p style="font-size:15px;opacity:1">Deaths <b style="color:#ff6b6b">'+deaths+'</b> &nbsp;·&nbsp; Time <b style="color:#ffd23f">'+Math.floor(tsec/60)+':'+String(Math.floor(tsec%60)).padStart(2,'0')+'</b></p>'+
+  '<p style="font-size:22px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p><p id="saveT" style="min-height:1.3em"></p>'+
+  '<button id="again">Play again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=()=>{$('ov').innerHTML='';location.reload()};
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ submit(score);
+ try{dispatchEvent(new CustomEvent('p2d:break',{detail:'trapfloor-end'}))}catch(e){}
+}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');noteBest(s);if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'trapfloor',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'trapfloor'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+// best kept locally so it shows before the first save
+let bestLocal=+(store.get('tf_best')||0);if(bestLocal)$('hi').textContent=bestLocal.toLocaleString();
+function noteBest(s){if(s>bestLocal){bestLocal=s;store.set('tf_best',String(s));$('hi').textContent=s.toLocaleString()}}
+// ---- admin cheats ----
+let devGod=false,devNoJump=false;
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.toggle('God mode (spikes do nothing)',()=>devGod,v=>devGod=v);
+ DEV.add('Skip this room',()=>{if(state==='play')win()});
+ DEV.add('Back a room',()=>{if(state==='play'&&lv>0)load(lv-1)});
+ DEV.add('Jump to last room',()=>{if(state==='play')load(LV.length-1)})};dr();
+window.__trap={get lv(){return lv},get state(){return state},start,load};
+})();
+</script></body></html>

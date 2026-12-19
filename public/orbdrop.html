@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Orb Drop · play2d</title>
+<!--ADS_HEAD-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#0d0a1e;color:#eef0ff;font-family:Nunito,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px calc(10px + env(safe-area-inset-left));z-index:3;pointer-events:none;flex-wrap:wrap}
+#hud a,#hud .pill{pointer-events:auto;background:rgba(10,8,26,.74);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;color:#fff;text-decoration:none}
+#hud b{color:#ffd23f}.sp{flex:1}
+#ov{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 30%,#2b1d5e,#09071a 72%)}
+#ov.hide{display:none}
+.card{width:min(440px,94vw);background:rgba(18,14,44,.95);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:22px;text-align:center}
+.card h1{margin:0 0 6px;font-size:clamp(28px,7.5vw,44px);font-weight:900;background:linear-gradient(180deg,#fff,#8f7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card p{margin:6px 0;opacity:.85;font-size:14px;line-height:1.5}
+.card button{margin-top:14px;border:0;border-radius:12px;padding:13px 30px;font:900 17px Nunito,sans-serif;background:linear-gradient(180deg,#a98dff,#6a42d8);color:#fff;cursor:pointer;box-shadow:0 8px 0 #3f2690}
+.card button:active{transform:translateY(3px);box-shadow:0 5px 0 #3f2690}
+.card button.alt{background:linear-gradient(180deg,#4fd8ff,#1b9bdc);color:#04212e;box-shadow:0 8px 0 #0d5f8c;margin-left:8px}
+.card button.rw{background:linear-gradient(180deg,#ffd45c,#f0a21c);color:#3a2500;box-shadow:0 8px 0 #9a6400}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><a href="/" target="_top">‹ play2d</a><div class="pill">Score <b id="sc">0</b></div><div class="pill">Shots <b id="sh">0</b></div><div class="sp"></div><div class="pill">Best <b id="hi">0</b></div></div>
+<div id="ov"><div class="card">
+<h1>ORB DROP</h1>
+<p>Fire orbs at the ceiling. Three or more of the same colour pop, and anything left hanging falls with them.</p>
+<p style="font-size:13px;opacity:.72">The ceiling drops a row every six shots. If the orbs reach the bottom line, it's over.</p>
+<button id="go">Start</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),cv=$('c'),x=cv.getContext('2d');
+let vw,vh,dpr=Math.min(2,devicePixelRatio||1);
+const R=(a,b)=>a+Math.random()*(b-a),cl=(v,a,b)=>v<a?a:v>b?b:v;
+const COLS=['#ff5f7e','#4fc3ff','#6ee07a','#ffd23f','#b07bff','#ff9a4d'];
+const CW=10;            // columns on an even row
+let rad=0,ox=0,oy=0,rows=[],shooter=null,fly=null,nextC=0,score=0,shots=0,st='menu',parts=[],best=+(localStorage.getItem('od_best')||0),aim=-Math.PI/2,ncol=4,usedCont=false,dropAt=6;
+$('hi').textContent=best.toLocaleString();
+function rs(){vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;cv.style.width=vw+'px';cv.style.height=vh+'px';
+ const maxW=Math.min(vw-16,520);rad=Math.floor(maxW/(CW*2+1));ox=(vw-(CW*2*rad))/2;oy=58}
+rs();addEventListener('resize',rs);
+const rowW=r=>r%2?CW-1:CW;
+const cx=(r,c)=>ox+rad+c*rad*2+(r%2?rad:0);
+const cy=r=>oy+rad+r*rad*1.74;
+function reset(){
+ rows=[];score=0;shots=0;parts=[];usedCont=false;ncol=4;
+ for(let r=0;r<5;r++){const a=[];for(let c=0;c<rowW(r);c++)a.push(Math.floor(Math.random()*ncol));rows.push(a)}
+ nextC=pick();shooter=pick();$('sc').textContent=0;$('sh').textContent=0}
+function live(){const s=new Set();for(const row of rows)for(const v of row)if(v!=null)s.add(v);return [...s]}
+function pick(){const l=live();return l.length?l[Math.floor(Math.random()*l.length)]:Math.floor(Math.random()*ncol)}
+function neigh(r,c){
+ const odd=r%2,out=[[r,c-1],[r,c+1],[r-1,c-(odd?0:1)],[r-1,c+(odd?1:0)],[r+1,c-(odd?0:1)],[r+1,c+(odd?1:0)]];
+ return out.filter(([rr,cc])=>rr>=0&&rr<rows.length&&cc>=0&&cc<rowW(rr))}
+function group(r,c){
+ const v=rows[r][c];if(v==null)return [];
+ const seen=new Set([r+','+c]),out=[[r,c]],q=[[r,c]];
+ while(q.length){const [a,b]=q.pop();
+  for(const [nr,nc] of neigh(a,b)){const k=nr+','+nc;
+   if(seen.has(k)||rows[nr][nc]!==v)continue;seen.add(k);out.push([nr,nc]);q.push([nr,nc])}}
+ return out}
+function burst(px,py,col,n){for(let i=0;i<n;i++){const a=R(0,6.283),s=R(60,320);
+ parts.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s-70,l:R(.3,.75),c:col,s:R(3,7)})}}
+function drop(){ // orbs not connected to the ceiling fall
+ const keep=new Set(),q=[];
+ for(let c=0;c<rowW(0);c++)if(rows[0][c]!=null){keep.add('0,'+c);q.push([0,c])}
+ while(q.length){const [a,b]=q.pop();
+  for(const [nr,nc] of neigh(a,b)){const k=nr+','+nc;
+   if(keep.has(k)||rows[nr][nc]==null)continue;keep.add(k);q.push([nr,nc])}}
+ let n=0;
+ for(let r=0;r<rows.length;r++)for(let c=0;c<rowW(r);c++)
+  if(rows[r][c]!=null&&!keep.has(r+','+c)){burst(cx(r,c),cy(r),COLS[rows[r][c]],7);rows[r][c]=null;n++}
+ return n}
+function addRow(){
+ const a=[];for(let c=0;c<CW;c++)a.push(Math.random()<.86?Math.floor(Math.random()*ncol):null);
+ rows.unshift(a);
+ // keep row widths right: unshifting flips parity, so rebuild any over-wide row
+ for(let r=0;r<rows.length;r++)while(rows[r].length>rowW(r))rows[r].pop();
+ for(let r=0;r<rows.length;r++)while(rows[r].length<rowW(r))rows[r].push(null)}
+function lose(){return rows.some((row,r)=>row.some(v=>v!=null)&&cy(r)+rad>vh-110)}
+function land(px,py){
+ // nearest empty slot to the landing point
+ let bR=0,bC=0,bd=1e9;
+ const maxR=rows.length+1;          // fixed bound: rows grows inside the loop
+ for(let r=0;r<maxR;r++){
+  if(r>=rows.length)rows.push(Array(rowW(r)).fill(null));
+  for(let c=0;c<rowW(r);c++){
+   if(rows[r][c]!=null)continue;
+   if(r>0&&!neigh(r,c).some(([nr,nc])=>rows[nr][nc]!=null))continue;
+   const d=Math.hypot(cx(r,c)-px,cy(r)-py);if(d<bd){bd=d;bR=r;bC=c}}}
+ rows[bR][bC]=fly.c;
+ const grp=group(bR,bC);
+ if(grp.length>=3){
+  for(const [r,c] of grp){burst(cx(r,c),cy(r),COLS[rows[r][c]],9);rows[r][c]=null}
+  const fell=drop();
+  const gained=grp.length*100+Math.max(0,grp.length-3)*120+fell*180;
+  score+=gained;$('sc').textContent=score.toLocaleString()}
+ fly=null;
+ while(rows.length&&rows[rows.length-1].every(v=>v==null))rows.pop();
+ shots++;$('sh').textContent=shots;
+ if(shots%dropAt===0){addRow();if(ncol<COLS.length&&shots%24===0)ncol++}
+ if(lose()){st='over';setTimeout(over,400);return}
+ if(!rows.some(row=>row.some(v=>v!=null))){score+=3000;$('sc').textContent=score.toLocaleString();reset2()}
+ shooter=nextC;nextC=pick()}
+function reset2(){rows=[];for(let r=0;r<5;r++){const a=[];for(let c=0;c<rowW(r);c++)a.push(Math.floor(Math.random()*ncol));rows.push(a)}}
+function shoot(){
+ if(st!=='play'||fly)return;
+ const a=cl(aim,-Math.PI+0.28,-0.28);
+ fly={x:vw/2,y:vh-74,vx:Math.cos(a)*980,vy:Math.sin(a)*980,c:shooter}}
+addEventListener('mousemove',e=>{aim=Math.atan2(e.clientY-(vh-74),e.clientX-vw/2)});
+addEventListener('mousedown',e=>{if(e.target.closest('#hud,#ov'))return;aim=Math.atan2(e.clientY-(vh-74),e.clientX-vw/2);shoot()});
+cv.addEventListener('touchstart',e=>{const t=e.touches[0];aim=Math.atan2(t.clientY-(vh-74),t.clientX-vw/2);e.preventDefault()},{passive:false});
+cv.addEventListener('touchmove',e=>{const t=e.touches[0];aim=Math.atan2(t.clientY-(vh-74),t.clientX-vw/2);e.preventDefault()},{passive:false});
+cv.addEventListener('touchend',e=>{shoot()});
+addEventListener('keydown',e=>{if(st!=='play')return;
+ if(e.key==='ArrowLeft')aim-=.07;else if(e.key==='ArrowRight')aim+=.07;else if(e.key===' '){e.preventDefault();shoot()}
+ aim=cl(aim,-Math.PI+0.28,-0.28)});
+function step(dt){
+ if(st!=='play')return;
+ if(fly){
+  fly.x+=fly.vx*dt;fly.y+=fly.vy*dt;
+  if(fly.x<ox+rad){fly.x=ox+rad;fly.vx=Math.abs(fly.vx)}
+  if(fly.x>ox+CW*2*rad-rad){fly.x=ox+CW*2*rad-rad;fly.vx=-Math.abs(fly.vx)}
+  let hit=fly.y<=oy+rad;
+  if(!hit)for(let r=0;r<rows.length&&!hit;r++)for(let c=0;c<rowW(r);c++)
+   if(rows[r][c]!=null&&Math.hypot(cx(r,c)-fly.x,cy(r)-fly.y)<rad*1.85){hit=true;break}
+  if(hit)land(fly.x,fly.y)}
+ for(const p of parts){p.l-=dt;p.vy+=1300*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
+ parts=parts.filter(p=>p.l>0)}
+function orb(g,px,py,col,r){
+ g.beginPath();g.arc(px,py,r,0,6.283);
+ const gr=g.createRadialGradient(px-r*.32,py-r*.38,r*.1,px,py,r);
+ gr.addColorStop(0,'#fff');gr.addColorStop(.28,col);gr.addColorStop(1,'rgba(0,0,0,.45)');
+ g.fillStyle=gr;g.fill();
+ g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=1.5;g.stroke();
+ g.beginPath();g.arc(px-r*.3,py-r*.34,r*.2,0,6.283);g.fillStyle='rgba(255,255,255,.7)';g.fill()}
+function draw(){
+ const g=x;g.setTransform(dpr,0,0,dpr,0,0);
+ const bg=g.createLinearGradient(0,0,0,vh);bg.addColorStop(0,'#231a4d');bg.addColorStop(1,'#0c0920');
+ g.fillStyle=bg;g.fillRect(0,0,vw,vh);   // ART KIT PATCH
+ if(window.ART){
+  ART.stars(g,vw,vh,Date.now()*0.00004,13,2);
+  ART.glow(g,vw*0.5,vh*0.12,vw*0.8,'rgba(120,90,255,0.2)');
+  g.fillStyle=ART.grain(g,0.03);g.fillRect(0,0,vw,vh);
+  ART.vignette(g,vw,vh,0.42)}
+ // play column
+ g.fillStyle='rgba(255,255,255,.035)';g.fillRect(ox,0,CW*2*rad,vh-96);
+ g.strokeStyle='rgba(255,255,255,.1)';g.lineWidth=2;g.strokeRect(ox,0,CW*2*rad,vh-96);
+ // danger line
+ g.strokeStyle='rgba(255,90,110,.45)';g.setLineDash([9,7]);g.lineWidth=2;
+ g.beginPath();g.moveTo(ox,vh-110);g.lineTo(ox+CW*2*rad,vh-110);g.stroke();g.setLineDash([]);
+ for(let r=0;r<rows.length;r++)for(let c=0;c<rowW(r);c++){const v=rows[r][c];if(v==null)continue;
+  orb(g,cx(r,c),cy(r),COLS[v],rad-1)}
+ // aim guide
+ if(st==='play'&&!fly){
+  const a=cl(aim,-Math.PI+0.28,-0.28);
+  let px=vw/2,py=vh-74,vx=Math.cos(a),vy=Math.sin(a);
+  g.strokeStyle='rgba(255,255,255,.3)';g.setLineDash([5,9]);g.lineWidth=2;g.beginPath();g.moveTo(px,py);
+  for(let i=0;i<150;i++){px+=vx*9;py+=vy*9;
+   if(px<ox+rad){px=ox+rad;vx=Math.abs(vx)}if(px>ox+CW*2*rad-rad){px=ox+CW*2*rad-rad;vx=-Math.abs(vx)}
+   let stop=py<=oy+rad;
+   if(!stop)for(let r=0;r<rows.length&&!stop;r++)for(let c=0;c<rowW(r);c++)
+    if(rows[r][c]!=null&&Math.hypot(cx(r,c)-px,cy(r)-py)<rad*1.85){stop=true;break}
+   g.lineTo(px,py);if(stop)break}
+  g.stroke();g.setLineDash([])}
+ if(fly)orb(g,fly.x,fly.y,COLS[fly.c],rad-1);
+ // shooter
+ g.fillStyle='rgba(10,8,26,.85)';g.beginPath();g.roundRect(vw/2-62,vh-104,124,62,16);g.fill();
+ g.strokeStyle='rgba(255,255,255,.15)';g.lineWidth=2;g.stroke();
+ if(st==='play'){orb(g,vw/2,vh-74,COLS[shooter],rad-1);
+  g.globalAlpha=.65;orb(g,vw/2+46,vh-62,COLS[nextC],rad*.62);g.globalAlpha=1;
+  g.fillStyle='rgba(255,255,255,.5)';g.font='800 10px Nunito,sans-serif';g.textAlign='center';g.fillText('NEXT',vw/2+46,vh-40);g.textAlign='left'}
+ for(const p of parts){g.globalAlpha=Math.max(0,p.l*1.7);g.fillStyle=p.c;g.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}
+ g.globalAlpha=1}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+function start(){reset();st='play';$('ov').classList.add('hide')}
+function over(){
+ if(score>best){best=score;localStorage.setItem('od_best',String(best));$('hi').textContent=best.toLocaleString()}
+ const canCont=!usedCont&&score>400;
+ $('ov').classList.remove('hide');
+ $('ov').innerHTML='<div class="card"><h1>THE ORBS WIN</h1>'+
+  '<p>You fired <b style="color:#fff">'+shots+'</b> orbs.</p>'+
+  '<p style="font-size:24px;font-weight:900;color:#fff">Score '+score.toLocaleString()+'</p>'+
+  '<p style="font-size:13px;opacity:.7">Best '+best.toLocaleString()+'</p><p id="saveT" style="min-height:1.3em"></p>'+
+  (canCont?'<button class="rw" id="cont">▶ Watch an ad to clear 3 rows</button><br>':'')+
+  '<button id="again">Play again</button><button class="alt" id="homeb">More games</button></div>';
+ $('again').onclick=start;
+ $('homeb').onclick=()=>{try{top.location='/'}catch(e){location='/'}};
+ if(canCont)$('cont').onclick=()=>{usedCont=true;const give=()=>{
+   for(let i=0;i<3&&rows.length;i++){const row=rows[rows.length-1];
+    for(let c=0;c<row.length;c++)if(row[c]!=null)burst(cx(rows.length-1,c),cy(rows.length-1),COLS[row[c]],5);
+    rows.pop()}
+   st='play';$('ov').classList.add('hide')};
+  if(window.P2D_ADS&&P2D_ADS.reward)P2D_ADS.reward({name:'orb-rows',label:'Clear 3 rows'},give);else give()};
+ submit(score);try{dispatchEvent(new CustomEvent('p2d:break',{detail:'orb-end'}))}catch(e){}}
+const tok=()=>{try{return localStorage.getItem('sir_tok')||''}catch(e){return''}};
+function submit(s){const el=$('saveT');if(s<=0)return;if(!tok()){if(el)el.textContent='Log in on play2d to save your score.';return}
+ fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'orbdrop',score:s})})
+  .then(r=>r.json()).then(r=>{if(el)el.textContent=r.err?r.err:r.better?'🏆 New best! (#'+r.rank+')':'Saved · your best: '+Number(r.best).toLocaleString();
+   try{window.parent.postMessage({t:'scores',id:'orbdrop'},'*')}catch(e){}}).catch(()=>{})}
+$('go').onclick=start;
+reset();
+const dr=()=>{if(!window.DEV)return setTimeout(dr,200);
+ DEV.add('Clear the bottom 3 rows',()=>{for(let i=0;i<3&&rows.length;i++)rows.pop()});
+ DEV.add('+5000 score',()=>{score+=5000;$('sc').textContent=score.toLocaleString()});
+ DEV.add('Rainbow orb (matches all)',()=>{shooter=live()[0]||0})};dr();
+window.__orb={get st(){return st},get score(){return score},get rows(){return rows},start,shoot,set aim(v){aim=v}};
+})();
+</script></body></html>

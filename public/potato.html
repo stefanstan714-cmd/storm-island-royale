@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hot Potato · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+<script src="/js/duel.js"></script>
+<script>
+(()=>{
+
+const AR={u:'▲',d:'▼',l:'◀',r:'▶'},KS=['u','d','l','r'];let fuse=0,hold=0,seq=[],pos=0,fly=0,prev=[{},{}],shake=[0,0],cpuT=0,boom=0,passes=0;
+const newSeq=()=>{const n=Math.min(6,3+Math.floor(passes/4));seq=[...Array(n)].map(()=>KS[Math.floor(Math.random()*4)]);pos=0};
+Duel({id:'potato',title:'Hot <span style="color:#ff8a3d">Potato</span>',sub:'Type the arrows to throw the bomb back before it blows up! Mistakes start your arrows again. First to 3 wins.',colors:['#ff5d6d','#3fa9ff'],names:['Red','Blue'],win:3,actLabel:'—',
+ setup(D){fuse=7+Math.random()*9;hold=Math.random()<.5?0:1;passes=0;newSeq();fly=0;boom=0;prev=[{},{}];cpuT=.5},
+ update(dt,D){if(boom){boom+=dt;if(boom>.9)D.roundWin(1-hold,(D.mode==='cpu'&&hold===1?'CPU':D.N[hold])+' got blown up!');return}
+  fuse-=dt;if(fuse<=0){boom=.01;D.beep(80,.7,'sawtooth',.08);return}
+  const tick=fuse<2?.12:fuse<4?.25:.5;if(Math.floor(fuse/tick)!==Math.floor((fuse+dt)/tick))D.beep(fuse<2?1200:900,.03,'square',.02);
+  if(fly>0){fly-=dt;return}
+  for(let i=0;i<2;i++){const I=D.inp[i];for(const k of KS){const pressed=I[k]&&!prev[i][k];prev[i][k]=I[k];if(!pressed||i!==hold)continue;
+    if(k===seq[pos]){pos++;D.beep(500+pos*90,.05,'triangle');if(pos>=seq.length){hold=1-hold;passes++;fly=.35;newSeq();cpuT=.3;D.beep(660,.1,'triangle')}}else{pos=0;shake[i]=.3;D.beep(150,.12,'sawtooth',.04)}}}},
+ cpu(D,i){const out={};if(i!==hold||fly>0)return out;cpuT-=1/60;if(cpuT<=0){cpuT=.2+Math.random()*.22;const k=Math.random()<.07?KS[Math.floor(Math.random()*4)]:seq[pos];out[k]=1}return out},
+ draw(g,D){const W=D.W,H=D.H,k=D.dpr;const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#3a1f4a');bg.addColorStop(1,'#1d1030');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const A=D.area,pts=[{x:W/2,y:A.y+A.h*.74},{x:W/2,y:A.y+A.h*.24}];const flip=D.touch&&D.mode==='2p'&&innerHeight>innerWidth;
+  pts.forEach((p,i)=>{const sh=shake[i]>0?(shake[i]-=1/60,Math.sin(shake[i]*80)*8*k):0;g.save();g.translate(p.x+sh,p.y);if(i===1&&flip)g.rotate(Math.PI);
+   g.fillStyle=D.C[i];g.beginPath();g.ellipse(0,0,46*k,42*k,0,0,7);g.fill();g.fillStyle='rgba(255,255,255,.3)';g.beginPath();g.ellipse(-14*k,-16*k,14*k,9*k,-.5,0,7);g.fill();
+   g.fillStyle='#fff';g.beginPath();g.arc(-14*k,-6*k,9*k,0,7);g.arc(14*k,-6*k,9*k,0,7);g.fill();g.fillStyle='#1d2340';g.beginPath();g.arc(-14*k,-4*k,4*k,0,7);g.arc(14*k,-4*k,4*k,0,7);g.fill();
+   if(i===hold&&!fly&&!boom){g.strokeStyle='#1d2340';g.lineWidth=3*k;g.beginPath();g.arc(0,16*k,9*k,Math.PI*1.1,Math.PI*1.9,true);g.stroke();
+    const n=seq.length,bw=44*k,py=i===1&&!flip?96*k:-128*k;for(let j=0;j<n;j++){const x=(j-(n-1)/2)*(bw+6*k);g.fillStyle=j<pos?'#7dff9a':'rgba(255,255,255,.9)';g.fillRect(x-bw/2,py,bw,bw);g.fillStyle=j<pos?'#0b3a1c':'#1d2340';g.font=Math.round(28*k)+"px 'Lilita One',sans-serif";g.textAlign='center';g.textBaseline='middle';g.fillText(AR[seq[j]],x,py+bw/2+2*k)}}
+   g.restore()});
+  if(!boom){const a=pts[hold],b=pts[1-hold],t=fly>0?1-fly/.35:0;const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t-Math.sin(t*Math.PI)*120*k+(fly>0?0:-62*k*(hold?-1:1));
+   g.fillStyle='#22222a';g.beginPath();g.arc(x,y,26*k,0,7);g.fill();g.fillStyle='#444';g.fillRect(x-7*k,y-34*k,14*k,10*k);g.strokeStyle='#c9a46b';g.lineWidth=3*k;g.beginPath();g.moveTo(x,y-34*k);g.quadraticCurveTo(x+12*k,y-46*k,x+6*k,y-54*k);g.stroke();
+   const sp=Math.random()*6*k;g.fillStyle=fuse<3?'#ff4d4d':'#ffd23f';g.beginPath();g.arc(x+6*k,y-56*k,5*k+sp,0,7);g.fill()}
+  else{const p=pts[hold],r=boom*260*k;g.fillStyle='rgba(255,180,60,'+Math.max(0,1-boom)+')';g.beginPath();g.arc(p.x,p.y,r,0,7);g.fill()}}});
+
+})();
+</script>
+<script src="/js/dev.js"></script>
+</body>
+</html>

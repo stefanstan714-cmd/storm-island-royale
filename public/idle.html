@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Gem Miner Idle · play2d</title>
+<!--ADS_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#140d24;color:#fff;font:800 14px/1.3 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#app{display:flex;height:100%}
+#scene{position:relative;flex:1.15;min-width:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:pointer}
+#hud{position:absolute;left:0;right:0;top:0;padding:10px 14px;pointer-events:none;text-align:center}
+#hud .top{display:flex;justify-content:space-between;align-items:center;pointer-events:auto}
+.btn{border:0;border-radius:999px;background:rgba(0,0,0,.35);color:#fff;font:900 13px Nunito,sans-serif;padding:7px 12px;cursor:pointer;text-decoration:none}
+#gems{font:400 clamp(34px,6vw,58px)/1 'Lilita One',sans-serif;margin-top:6px;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 24px rgba(120,220,255,.45)}
+#gps{font-size:15px;opacity:.9;margin-top:2px}
+#lvl{width:min(320px,70%);margin:8px auto 0;height:16px;border-radius:9px;background:rgba(0,0,0,.4);overflow:hidden;position:relative}
+#lvl i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#8d5bff,#3fd0ff);border-radius:9px}
+#lvl span{position:relative;font:900 11px/16px Nunito,sans-serif;text-shadow:0 1px 2px #000}
+#buff{margin-top:6px;font:900 14px Nunito,sans-serif;color:#ffd23f;text-shadow:0 2px 0 #000;min-height:18px}
+#side{width:min(430px,44%);display:flex;flex-direction:column;background:linear-gradient(180deg,#22183f,#170f2c);border-left:3px solid #2e2152}
+#tabs{display:flex;gap:4px;padding:8px 8px 0}
+#tabs button{flex:1;border:0;border-radius:12px 12px 0 0;padding:10px 4px;background:#1a1231;color:#b9a8e8;font:900 13px Nunito,sans-serif;cursor:pointer;position:relative}
+#tabs button.on{background:#2e2152;color:#fff}
+#tabs button b{position:absolute;top:3px;right:6px;background:#ff3d5a;color:#fff;border-radius:8px;font-size:10px;padding:0 5px;display:none}
+#pane{flex:1;overflow:auto;background:#2e2152;padding:8px}
+#buyRow{display:flex;gap:4px;margin-bottom:8px}#buyRow button{flex:1;border:0;border-radius:9px;padding:6px;background:#1a1231;color:#cfc2f5;font:900 12px Nunito,sans-serif;cursor:pointer}#buyRow button.on{background:#ffd23f;color:#3a2600}
+.gen{display:flex;align-items:center;gap:10px;background:#3b2b68;border-radius:14px;padding:8px 10px;margin-bottom:6px;cursor:pointer;border:2px solid transparent;transition:transform .06s}
+.gen:active{transform:scale(.98)}.gen.can{border-color:#7dff9a;background:#41306f}.gen.no{opacity:.55;cursor:default}.gen.lock{filter:brightness(.35);cursor:default}
+.gen .ic{font-size:30px;width:44px;height:44px;display:grid;place-items:center;background:rgba(0,0,0,.25);border-radius:12px;flex:none}
+.gen .tx{flex:1;min-width:0}.gen .nm{font:900 15px Nunito,sans-serif}.gen .ds{font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gen .ct{font-size:13px;color:#7dff9a}.gen.no .ct{color:#ff8fa3}
+.gen .own{font:400 26px 'Lilita One',sans-serif;opacity:.85;flex:none}
+.upg{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.up{background:#3b2b68;border-radius:12px;padding:6px 4px;text-align:center;cursor:pointer;border:2px solid transparent;position:relative}
+.up .ic{font-size:26px}.up .c{font-size:10px;color:#7dff9a}.up.no{opacity:.5}.up.no .c{color:#ff8fa3}.up.can{border-color:#7dff9a}
+#tip{position:fixed;z-index:50;background:#0f0a1f;border:2px solid #8d5bff;border-radius:12px;padding:8px 10px;max-width:240px;font-size:12px;pointer-events:none;display:none}
+#tip b{font-size:14px;display:block}
+.card{background:#3b2b68;border-radius:14px;padding:12px;margin-bottom:8px}
+.card h3{margin:0 0 6px;font:400 22px 'Lilita One',sans-serif}
+.big{display:block;width:100%;border:0;border-radius:14px;padding:14px;font:900 17px Nunito,sans-serif;cursor:pointer;background:linear-gradient(160deg,#ffd23f,#ff9f1c);color:#3a2600;margin-top:8px}
+.big:disabled{filter:grayscale(1);opacity:.5;cursor:default}
+.st{display:flex;justify-content:space-between;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.07)}.st span{opacity:.75}
+.ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px}.ach div{background:rgba(0,0,0,.3);border-radius:10px;font-size:22px;text-align:center;padding:5px 0;filter:grayscale(1) brightness(.4)}.ach div.got{filter:none;background:#4a3780}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#toast div{background:#0f0a1f;border:2px solid #ffd23f;border-radius:12px;padding:8px 14px;font:900 14px Nunito,sans-serif;animation:tin .3s}
+@keyframes tin{from{transform:translateY(20px);opacity:0}}
+#modal{position:fixed;inset:0;background:rgba(10,5,25,.75);display:none;align-items:center;justify-content:center;z-index:70}
+#modal .box{background:#2e2152;border:3px solid #8d5bff;border-radius:20px;padding:22px;max-width:360px;width:90%;text-align:center}
+#modal h2{margin:0 0 8px;font:400 30px 'Lilita One',sans-serif}
+@media(max-width:760px){#app{flex-direction:column}#scene{flex:none;height:46%}#side{width:100%;flex:1;border-left:0;border-top:3px solid #2e2152;min-height:0}#gems{font-size:38px}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="scene"><canvas id="cv"></canvas>
+  <div id="hud"><div class="top"><a class="btn" id="home" href="/" target="_top">‹ play2d</a><span class="btn" id="starB" style="pointer-events:none">⭐ 0</span></div>
+   <div id="gems">0</div><div id="gps">0 gems / sec</div><div id="lvl"><i></i><span>Level 1</span></div><div id="buff"></div></div>
+ </div>
+ <div id="side"><div id="tabs"><button data-t="gen" class="on">⛏️ Helpers</button><button data-t="upg">⬆️ Upgrades<b id="upB"></b></button><button data-t="reb">⭐ Rebirth</button><button data-t="sta">📊 Stats</button></div><div id="pane"></div></div>
+</div>
+<div id="tip"></div><div id="toast"></div>
+<div id="modal"><div class="box"><h2 id="mT"></h2><p id="mP"></p><button class="big" id="mB">Collect</button></div></div>
+<script src="/js/dev.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+// ---------- numbers ----------
+const SUF=['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc','Ud','Dd','Td'];
+function fmt(n,d){if(!isFinite(n))return'∞';if(n<1000)return n<10&&d?(Math.floor(n*10)/10).toString():Math.floor(n).toLocaleString('en-US');const e=Math.min(SUF.length-1,Math.floor(Math.log10(n)/3));const v=n/Math.pow(1000,e);return(v<10?v.toFixed(2):v<100?v.toFixed(1):Math.floor(v))+SUF[e]}
+const time=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+'h '+m+'m':m?m+'m '+(s%60)+'s':s+'s'};
+// ---------- content ----------
+const GEN=[
+ {n:'Pickaxe Pal',i:'⛏️',c:15,p:.1,d:'A tiny helper who taps the rock for you.'},
+ {n:'Miner',i:'👷',c:100,p:1,d:'Swings all day, never complains.'},
+ {n:'Mine Cart',i:'🛒',c:1100,p:8,d:'Rolls gems up from the deep tunnels.'},
+ {n:'Drill',i:'🔩',c:12000,p:47,d:'Bores straight through solid stone.'},
+ {n:'Dynamite Crew',i:'🧨',c:130000,p:260,d:'Stand back. Way back.'},
+ {n:'Excavator',i:'🚜',c:1.4e6,p:1400,d:'Scoops a whole wall at once.'},
+ {n:'Lava Pump',i:'🌋',c:2e7,p:7800,d:'Melts rock, leaves the gems.'},
+ {n:'Crystal Lab',i:'🔬',c:3.3e8,p:44000,d:'Grows brand new gems from seeds.'},
+ {n:'Robot Swarm',i:'🤖',c:5.1e9,p:260000,d:'Thousands of tiny diggers.'},
+ {n:'Core Tap',i:'🌍',c:7.5e10,p:1.6e6,d:'Pipes gems right out of the planet core.'}];
+const TIERS=[[1,10],[5,50],[25,500],[50,5e4],[100,5e6],[150,5e8],[200,5e10]];
+const UPG=[];
+GEN.forEach((g,i)=>TIERS.forEach(([need,m],t)=>UPG.push({id:'g'+i+'_'+t,i:g.i,n:['Sharper','Stronger','Shinier','Turbo','Mega','Ultra','Legendary'][t]+' '+g.n+'s',d:g.n+'s make twice as many gems.',cost:g.c*m,show:S=>S.own[i]>=need,eff:{gen:i,x:2}})));
+[[50,'Better grip'],[500,'Steel pickaxe'],[1e4,'Diamond pickaxe'],[2e5,'Laser pickaxe'],[1e7,'Quantum pickaxe'],[1e9,'Star pickaxe']].forEach(([c,n],t)=>UPG.push({id:'t'+t,i:'👆',n,d:'Taps mine twice as many gems.',cost:c,show:S=>S.taps>=[5,50,200,800,2000,5000][t]||S.life>=c/3,eff:{tap:2}}));
+[[5e4,1],[5e6,2],[5e8,3],[5e10,4]].forEach(([c,pc],t)=>UPG.push({id:'tp'+t,i:'✨',n:'Gem sense '+(t+1),d:'Every tap also gives '+pc+'% of your gems per second.',cost:c,show:S=>S.life>=c/5,eff:{pct:pc/100}}));
+[[1e6,'Lucky lantern'],[1e9,'Golden map']].forEach(([c,n],t)=>UPG.push({id:'lk'+t,i:'🏮',n,d:'Golden geodes show up twice as often.',cost:c,show:S=>S.geodes>=1+t*2,eff:{luck:2}}));
+const ACH=[['💎','First gem',S=>S.life>=1],['💰','1,000 gems',S=>S.life>=1e3],['🏦','1 million gems',S=>S.life>=1e6],['🏰','1 billion gems',S=>S.life>=1e9],['👑','1 trillion gems',S=>S.life>=1e12],
+ ['👆','100 taps',S=>S.taps>=100],['🔥','1,000 taps',S=>S.taps>=1000],['⛏️','10 Pickaxe Pals',S=>S.own[0]>=10],['👷','25 Miners',S=>S.own[1]>=25],['🤖','A Robot Swarm',S=>S.own[8]>=1],['🌍','Core Tap!',S=>S.own[9]>=1],
+ ['🪨','50 helpers',S=>S.own.reduce((a,b)=>a+b,0)>=50],['🏭','250 helpers',S=>S.own.reduce((a,b)=>a+b,0)>=250],['🌟','Golden geode',S=>S.geodes>=1],['🍀','10 golden geodes',S=>S.geodes>=10],['⭐','First rebirth',S=>S.rebirths>=1],['🌠','10 stars',S=>S.stars>=10]];
+// ---------- state ----------
+const fresh=()=>({gems:0,life:0,all:0,own:GEN.map(()=>0),upg:[],taps:0,stars:0,rebirths:0,geodes:0,ach:[],t0:Date.now(),last:Date.now(),buy:1,bestGps:0,lvlSent:0});
+let S=fresh();try{const j=JSON.parse(store.get('idle_save')||'null');if(j&&Array.isArray(j.own)){S=Object.assign(fresh(),j);while(S.own.length<GEN.length)S.own.push(0)}}catch(e){}
+const save=()=>{S.last=Date.now();store.set('idle_save',JSON.stringify(S))};
+let buffs=[];  // {k:'frenzy'|'tapx', x, until}
+const has=id=>S.upg.includes(id);
+function genMult(i){let m=1;for(const u of UPG)if(u.eff.gen===i&&has(u.id))m*=2;return m}
+const starMult=()=>1+S.stars*.05;
+const buffX=k=>buffs.filter(b=>b.k===k&&b.until>Date.now()).reduce((a,b)=>a*b.x,1);
+function gpsBase(){let s=0;GEN.forEach((g,i)=>s+=S.own[i]*g.p*genMult(i));return s*starMult()}
+const gps=()=>gpsBase()*buffX('frenzy');
+function tapVal(){let m=1;for(const u of UPG)if(u.eff.tap&&has(u.id))m*=2;let pc=0;for(const u of UPG)if(u.eff.pct&&has(u.id))pc+=u.eff.pct;return(m*starMult()+gps()*pc)*buffX('tapx')}
+const cost1=(i,k)=>GEN[i].c*Math.pow(1.15,k);
+function costN(i,n){const o=S.own[i];return Math.ceil(GEN[i].c*Math.pow(1.15,o)*(Math.pow(1.15,n)-1)/.15-1e-6)}
+function maxN(i){const o=S.own[i],c=GEN[i].c*Math.pow(1.15,o);return Math.max(0,Math.floor(Math.log(S.gems*.15/c+1)/Math.log(1.15)))}
+const lvlF=()=>Math.log10(S.all+1)*5+1;
+const level=()=>Math.floor(lvlF());
+const lvlProg=()=>lvlF()%1;
+const starsTotal=()=>Math.floor(Math.sqrt(S.all/1e8));
+const starsNext=()=>Math.max(0,starsTotal()-S.stars-(S.spent||0));
+const luck=()=>UPG.filter(u=>u.eff.luck&&has(u.id)).length?Math.pow(2,UPG.filter(u=>u.eff.luck&&has(u.id)).length):1;
+function earn(v){S.gems+=v;S.life+=v;S.all+=v}
+// ---------- offline earnings ----------
+let offline=0;{const dt=Math.min(8*3600,(Date.now()-S.last)/1000);if(dt>30&&gpsBase()>0){offline=gpsBase()*dt*.5;setTimeout(()=>modal('Welcome back!','Your helpers mined <b>💎 '+fmt(offline)+'</b> while you were away for '+time(dt)+'.','Collect',()=>{earn(offline);pop(W/2,H*.55,'+'+fmt(offline),'#ffd23f',40)}),400)}}
+// ---------- canvas scene ----------
+const cv=$('cv'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0);buildCave()}
+let cave=[],crystals=[],dust=[];
+function rnd(a,b){return a+Math.random()*(b-a)}
+function buildCave(){cave=[];crystals=[];dust=[];let seed=7;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+ for(let k=0;k<5;k++){const pts=[];const y0=H*(.25+k*.17);for(let x=-20;x<=W+40;x+=40)pts.push([x,y0+R()*30-15]);cave.push(pts)}
+ const cols=['#3fd0ff','#ff5d8f','#b57cff','#7dff9a','#ffd23f'];for(let k=0;k<26;k++)crystals.push({x:R()*W,y:H*.22+R()*H*.78,s:6+R()*14,c:cols[k%5],ph:R()*6,a:R()*.8-.4});
+ for(let k=0;k<40;k++)dust.push({x:R()*W,y:R()*H,v:4+R()*10,s:R()*2+.5})}
+const rock={x:0,y:0,r:0,sc:1,v:0,rot:0,facets:[]};
+{let s=3;const R=()=>{s=(s*16807)%2147483647;return s/2147483647};for(let k=0;k<11;k++){const a=k/11*Math.PI*2;rock.facets.push({a,r:.82+R()*.22,c:R()})}}
+let parts=[],pops=[],geode=null,geodeT=Date.now()+rnd(40,80)*1000,shake=0,helpers=[];
+function pop(x,y,t,c,sz){pops.push({x,y,t,c:c||'#fff',sz:sz||26,life:1,vy:-60})}
+function burst(x,y,n,big){const cols=['#3fd0ff','#ff5d8f','#b57cff','#7dff9a','#ffd23f','#fff'];for(let k=0;k<n;k++){const a=rnd(0,Math.PI*2),sp=rnd(120,big?620:380);parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-120,s:rnd(4,big?12:8),c:cols[k%6],life:1,rot:rnd(0,6),vr:rnd(-8,8)})}}
+function drawGem(x,y,s,c,rot){g.save();g.translate(x,y);g.rotate(rot||0);g.fillStyle=c;g.beginPath();g.moveTo(0,-s);g.lineTo(s*.8,-s*.25);g.lineTo(0,s);g.lineTo(-s*.8,-s*.25);g.closePath();g.fill();
+ g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.moveTo(0,-s);g.lineTo(s*.35,-s*.25);g.lineTo(0,s*.25);g.lineTo(-s*.35,-s*.25);g.closePath();g.fill();g.restore()}
+function draw(t,dt){
+ const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#2a1650');bg.addColorStop(.5,'#1d1238');bg.addColorStop(1,'#0f0920');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ cave.forEach((pts,k)=>{g.fillStyle=['#2b1a52','#261748','#21143f','#1c1136','#170e2e'][k];g.beginPath();g.moveTo(0,H);pts.forEach(p=>g.lineTo(p[0],p[1]));g.lineTo(W,H);g.closePath();g.fill()});
+ for(const c of crystals){const gl=.5+.5*Math.sin(t/700+c.ph);g.globalAlpha=.25+gl*.5;g.shadowColor=c.c;g.shadowBlur=14*gl;drawGem(c.x,c.y,c.s,c.c,c.a);g.shadowBlur=0}g.globalAlpha=1;
+ for(const d of dust){d.y-=d.v*dt;if(d.y<0)d.y=H;g.fillStyle='rgba(255,230,200,.25)';g.fillRect(d.x,d.y,d.s,d.s)}
+ // rock
+ const sx=shake>0?rnd(-shake,shake):0;shake=Math.max(0,shake-dt*40);
+ rock.v+=(1-rock.sc)*220*dt;rock.v*=Math.pow(.0009,dt);rock.sc+=rock.v*dt;rock.rot+=dt*.12;
+ rock.x=W/2+sx;rock.y=H*.6;rock.r=Math.min(W*.3,H*.24);
+ g.save();g.translate(rock.x,rock.y);g.scale(rock.sc,rock.sc);
+ g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(0,rock.r*.95,rock.r*.95,rock.r*.22,0,0,7);g.fill();
+ const glow=g.createRadialGradient(0,0,rock.r*.2,0,0,rock.r*1.6);glow.addColorStop(0,'rgba(120,220,255,.35)');glow.addColorStop(1,'rgba(120,220,255,0)');g.fillStyle=glow;g.beginPath();g.arc(0,0,rock.r*1.6,0,7);g.fill();
+ const F=rock.facets;g.beginPath();F.forEach((f,k)=>{const x=Math.cos(f.a)*rock.r*f.r,y=Math.sin(f.a)*rock.r*f.r*.9;k?g.lineTo(x,y):g.moveTo(x,y)});g.closePath();
+ const rg=g.createLinearGradient(-rock.r,-rock.r,rock.r,rock.r);rg.addColorStop(0,'#8a7bb0');rg.addColorStop(1,'#3d3160');g.fillStyle=rg;g.fill();g.lineWidth=4;g.strokeStyle='#2a2045';g.stroke();
+ F.forEach((f,k)=>{const n=F[(k+1)%F.length];g.beginPath();g.moveTo(0,-rock.r*.1);g.lineTo(Math.cos(f.a)*rock.r*f.r,Math.sin(f.a)*rock.r*f.r*.9);g.lineTo(Math.cos(n.a)*rock.r*n.r,Math.sin(n.a)*rock.r*n.r*.9);g.closePath();g.fillStyle='rgba(255,255,255,'+(f.c*.12)+')';g.fill()});
+ const gems=[[-.35,-.25,'#3fd0ff',.3],[.3,-.35,'#ff5d8f',.24],[.05,.2,'#b57cff',.34],[-.42,.3,'#7dff9a',.2],[.45,.18,'#ffd23f',.22],[-.05,-.55,'#3fd0ff',.18]];
+ for(const [gx,gy,c,s] of gems){const pul=1+.06*Math.sin(t/300+gx*9);g.shadowColor=c;g.shadowBlur=18;drawGem(gx*rock.r,gy*rock.r,s*rock.r*.6*pul,c,gx)}g.shadowBlur=0;
+ g.restore();
+ // helpers walking along the floor
+ const want=[];GEN.forEach((gn,i)=>{for(let k=0;k<Math.min(S.own[i],i<2?6:3);k++)want.push(gn.i)});
+ while(helpers.length<want.length)helpers.push({x:rnd(0,W),dir:Math.random()<.5?-1:1,ph:rnd(0,6),sp:rnd(18,40)});helpers.length=want.length;
+ const fy=H*.93,hs=Math.max(18,Math.min(30,W/22));g.font=hs+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';
+ helpers.forEach((h,k)=>{h.x+=h.dir*h.sp*dt;if(h.x<20){h.dir=1}if(h.x>W-20)h.dir=-1;const hop=Math.abs(Math.sin(t/180+h.ph))*6;g.save();g.translate(h.x,fy-hop);if(h.dir<0)g.scale(-1,1);g.fillText(want[k],0,0);g.restore()});
+ // geode
+ if(geode){geode.t+=dt;const a=Math.min(1,geode.t*2,(geode.life-geode.t)*2);g.globalAlpha=Math.max(0,a);const bob=Math.sin(geode.t*3)*8;g.shadowColor='#ffd23f';g.shadowBlur=30;
+  drawGem(geode.x,geode.y+bob,26+3*Math.sin(geode.t*8),'#ffd23f',Math.sin(geode.t*2)*.3);g.shadowBlur=0;g.globalAlpha=1;if(geode.t>geode.life)geode=null}
+ for(const p of parts){p.vy+=900*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vr*dt;p.life-=dt*1.1;g.globalAlpha=Math.max(0,p.life);drawGem(p.x,p.y,p.s,p.c,p.rot)}g.globalAlpha=1;parts=parts.filter(p=>p.life>0);
+ g.textAlign='center';for(const p of pops){p.y+=p.vy*dt;p.vy*=.96;p.life-=dt*.9;g.globalAlpha=Math.max(0,Math.min(1,p.life*1.6));g.font='400 '+p.sz+'px "Lilita One",sans-serif';g.lineWidth=5;g.strokeStyle='rgba(0,0,0,.6)';g.strokeText(p.t,p.x,p.y);g.fillStyle=p.c;g.fillText(p.t,p.x,p.y)}g.globalAlpha=1;pops=pops.filter(p=>p.life>0)}
+// ---------- input ----------
+function hit(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ if(geode&&Math.hypot(x-geode.x,y-geode.y)<50){catchGeode();return}
+ if(Math.hypot(x-rock.x,(y-rock.y)/.9)<rock.r*1.15){tap(x,y)}}
+function tap(x,y){const v=tapVal();earn(v);S.taps++;rock.v-=2.2;rock.sc=Math.max(.86,rock.sc-.05);shake=Math.min(6,shake+2);burst(x,y,6);pop(x+rnd(-20,20),y-20,'+'+fmt(v,1),'#fff',24+Math.min(16,Math.log10(v+1)*3));snd(520+Math.random()*120,.05,'triangle',.05)}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();hit(e)});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();tap(rock.x+rnd(-30,30),rock.y-rnd(0,40))}});
+function catchGeode(){const x=geode.x,y=geode.y;geode=null;S.geodes++;burst(x,y,40,true);snd(880,.12,'sine',.12);setTimeout(()=>snd(1320,.18,'sine',.1),90);
+ const r=Math.random(),gb=gpsBase();
+ if(r<.45&&gb>0){buffs.push({k:'frenzy',x:7,until:Date.now()+30000,n:'Gem frenzy ×7'});pop(x,y,'FRENZY ×7!','#ffd23f',40)}
+ else if(r<.75){buffs.push({k:'tapx',x:50,until:Date.now()+15000,n:'Super taps ×50'});pop(x,y,'SUPER TAPS ×50!','#7dff9a',38)}
+ else{const v=Math.max(50,Math.min(S.gems*.15,gb*900))+13;earn(v);pop(x,y,'+'+fmt(v)+' 💎','#ffd23f',40)}save();check()}
+// ---------- sound ----------
+let ac=null;function snd(f,d,type,vol){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gn=ac.createGain();o.type=type||'sine';o.frequency.value=f;gn.gain.setValueAtTime(vol||.06,ac.currentTime);gn.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(gn);gn.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+// ---------- shop ----------
+let tab='gen';
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));render(true)});
+function buyGen(i){const n=S.buy==='max'?maxN(i):S.buy;if(n<1)return;const c=costN(i,n);if(c>S.gems)return;S.gems-=c;S.own[i]+=n;snd(660,.08,'square',.04);pop(rock.x,rock.y-rock.r-10,GEN[i].i+' +'+n,'#7dff9a',26);check();render(true);save()}
+function buyUpg(u){if(has(u.id)||S.gems<u.cost)return;S.gems-=u.cost;S.upg.push(u.id);snd(990,.12,'sine',.08);burst(rock.x,rock.y,16);tipHide();check();render(true);save()}
+let lastSig='';
+function render(force){const p=$('pane');
+ const avail=UPG.filter(u=>!has(u.id)&&u.show(S)).sort((a,b)=>a.cost-b.cost);const canUp=avail.filter(u=>u.cost<=S.gems).length;$('upB').style.display=canUp?'block':'none';$('upB').textContent=canUp;
+ if(tab==='gen'){const sig='g'+S.buy+'|'+S.own.join(',')+'|'+GEN.map((g,i)=>{const n=S.buy==='max'?Math.max(1,maxN(i)):S.buy;return costN(i,n)<=S.gems?1:0}).join('')+'|'+Math.floor(S.gems/(S.gems>1e3?Math.pow(10,Math.floor(Math.log10(S.gems))-2):1));
+  if(!force&&sig===lastSig)return;lastSig=sig;
+  let h='<div id="buyRow">'+[1,10,100,'max'].map(v=>'<button data-b="'+v+'" class="'+(S.buy===v?'on':'')+'">'+(v==='max'?'MAX':'×'+v)+'</button>').join('')+'</div>';
+  GEN.forEach((gn,i)=>{const locked=i>0&&S.own[i-1]===0&&S.life<gn.c*.6&&S.own[i]===0;const n=S.buy==='max'?Math.max(1,maxN(i)):S.buy;const c=costN(i,n);const can=c<=S.gems;
+   h+='<div class="gen '+(locked?'lock':can?'can':'no')+'" data-g="'+i+'"><div class="ic">'+(locked?'❓':gn.i)+'</div><div class="tx"><div class="nm">'+(locked?'???':gn.n)+(n>1&&!locked?' ×'+n:'')+'</div><div class="ds">'+(locked?'Keep mining to unlock':'💎 '+fmt(gn.p*genMult(i)*starMult(),1)+'/s each · '+gn.d)+'</div><div class="ct">💎 '+fmt(c)+'</div></div><div class="own">'+S.own[i]+'</div></div>'});
+  p.innerHTML=h;p.querySelectorAll('#buyRow button').forEach(b=>b.onclick=()=>{S.buy=b.dataset.b==='max'?'max':+b.dataset.b;render(true)});
+  p.querySelectorAll('.gen').forEach(d=>{if(!d.classList.contains('lock'))d.onclick=()=>buyGen(+d.dataset.g)})}
+ else if(tab==='upg'){const sig='u'+avail.map(u=>u.id+(u.cost<=S.gems?1:0)).join(',');if(!force&&sig===lastSig)return;lastSig=sig;
+  p.innerHTML=avail.length?'<div class="upg">'+avail.map(u=>'<div class="up '+(u.cost<=S.gems?'can':'no')+'" data-u="'+u.id+'"><div class="ic">'+u.i+'</div><div class="c">💎 '+fmt(u.cost)+'</div></div>').join('')+'</div><p style="opacity:.7;font-size:12px;margin:10px 4px">Tap an upgrade to buy it. Hold or hover to read what it does. More appear as you hire helpers.</p>':'<div class="card">No upgrades right now. Hire more helpers to unlock new ones!</div>';
+  p.querySelectorAll('.up').forEach(d=>{const u=UPG.find(x=>x.id===d.dataset.u);d.onclick=()=>buyUpg(u);d.onmouseenter=e=>tipShow(u,d);d.onmouseleave=tipHide})}
+ else if(tab==='reb'){const nx=starsNext();const sig='r'+nx+'|'+S.stars+'|'+Math.floor(S.all/1e6);if(!force&&sig===lastSig)return;lastSig=sig;
+  const need=Math.pow(starsTotal()+1,2)*1e8;
+  p.innerHTML='<div class="card"><h3>⭐ Rebirth</h3><p>Start your mine over from scratch, but keep your <b>Stars</b>. Every Star makes everything mine <b>+5%</b> more, forever.</p><p>You have <b>⭐ '+S.stars+'</b> (+'+(S.stars*5)+'% gems).</p><p>Rebirth now for <b style="color:#ffd23f;font-size:18px">+'+nx+' ⭐</b></p><p style="opacity:.7;font-size:12px">Next Star at 💎 '+fmt(need)+' mined in total (you have '+fmt(S.all)+').</p><button class="big" id="rebB" '+(nx<1?'disabled':'')+'>Rebirth for +'+nx+' ⭐</button></div>';
+  $('rebB').onclick=()=>{if(starsNext()<1)return;modal('Rebirth?','You will lose your gems, helpers and upgrades but get <b>+'+starsNext()+' ⭐</b> (+'+(starsNext()*5)+'% gems forever).','Rebirth!',rebirth,true)}}
+ else{const sig='s'+Math.floor(Date.now()/1000);if(!force&&sig===lastSig)return;lastSig=sig;
+  const st=[['Gems mined (this mine)',fmt(S.life)],['Gems mined (all time)',fmt(S.all)],['Mine level',level()],['Gems per second',fmt(gps(),1)],['Best gems per second',fmt(S.bestGps,1)],['Gems per tap',fmt(tapVal(),1)],['Taps',fmt(S.taps)],['Helpers',fmt(S.own.reduce((a,b)=>a+b,0))],['Upgrades',S.upg.length+' / '+UPG.length],['Golden geodes caught',S.geodes],['Rebirths',S.rebirths],['Stars',S.stars],['Playing for',time((Date.now()-S.t0)/1000)]];
+  p.innerHTML='<div class="card">'+st.map(([a,b])=>'<div class="st"><span>'+a+'</span><b>'+b+'</b></div>').join('')+'</div><div class="card"><h3>Achievements '+S.ach.length+'/'+ACH.length+'</h3><div class="ach">'+ACH.map(([i,n],k)=>'<div title="'+n+'" class="'+(S.ach.includes(k)?'got':'')+'">'+i+'</div>').join('')+'</div></div><p style="opacity:.6;font-size:12px;text-align:center">Your mine saves in this browser. Log in on play2d to put your level on the leaderboard.</p>'}}
+function tipShow(u,d){const t=$('tip'),r=d.getBoundingClientRect();t.innerHTML='<b>'+u.i+' '+u.n+'</b>'+u.d+'<br><span style="color:#7dff9a">💎 '+fmt(u.cost)+'</span>';t.style.display='block';t.style.left=Math.max(8,Math.min(innerWidth-250,r.left-60))+'px';t.style.top=Math.max(8,r.top-70)+'px'}
+function tipHide(){$('tip').style.display='none'}
+function rebirth(){const gain=starsNext();if(gain<1)return;const keep={stars:S.stars+gain,rebirths:S.rebirths+1,all:S.all,ach:S.ach,taps:S.taps,geodes:S.geodes,t0:S.t0,buy:S.buy,bestGps:S.bestGps,lvlSent:S.lvlSent};
+ S=Object.assign(fresh(),keep);buffs=[];helpers=[];burst(rock.x,rock.y,80,true);toast('⭐ Rebirth! +'+gain+' Stars');check();render(true);save();submit('stars',S.stars)}
+// ---------- toasts, modal, achievements ----------
+function toast(m){const d=document.createElement('div');d.textContent=m;$('toast').appendChild(d);setTimeout(()=>d.remove(),2800)}
+function modal(t,p,b,fn,cancel){$('mT').textContent=t;$('mP').innerHTML=p;$('mB').textContent=b;$('modal').style.display='flex';
+ $('mB').onclick=()=>{$('modal').style.display='none';fn&&fn()};$('modal').onclick=e=>{if(cancel&&e.target.id==='modal')$('modal').style.display='none'}}
+function check(){ACH.forEach(([i,n,f],k)=>{if(!S.ach.includes(k)&&f(S)){S.ach.push(k);toast(i+' Achievement: '+n)}})}
+// ---------- leaderboard ----------
+const tok=()=>store.get('sir_tok')||'';let subT=0;
+async function submit(mode,score){if(!tok()||score<1)return;try{await fetch('/api/hub/score',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok()},body:JSON.stringify({id:'idle',mode,score:Math.floor(score)})})}catch(e){}}
+// ---------- main loop ----------
+let last=performance.now(),acc=0,uiT=0,saveT=0;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+ const gp=gps();earn(gp*dt);S.bestGps=Math.max(S.bestGps,gp);
+ if(!geode&&Date.now()>geodeT){geode={x:rnd(W*.15,W*.85),y:rnd(H*.3,H*.72),t:0,life:9};geodeT=Date.now()+rnd(60,140)*1000/luck()}
+ buffs=buffs.filter(b=>b.until>Date.now());
+ draw(now,dt);
+ uiT+=dt;if(uiT>.1){uiT=0;$('gems').textContent='💎 '+fmt(S.gems);$('gps').textContent=fmt(gp,1)+' gems / sec · '+fmt(tapVal(),1)+' per tap';
+  const L=level();$('lvl').querySelector('i').style.width=(lvlProg()*100)+'%';$('lvl').querySelector('span').textContent='Mine level '+L;$('starB').textContent='⭐ '+S.stars;
+  $('buff').textContent=buffs.map(b=>b.n+' '+Math.ceil((b.until-Date.now())/1000)+'s').join(' · ');
+  render(false);check();
+  if(L>S.lvlSent&&Date.now()-subT>20000){subT=Date.now();S.lvlSent=L;submit('level',L)}}
+ saveT+=dt;if(saveT>5){saveT=0;save()}
+ requestAnimationFrame(frame)}
+addEventListener('resize',resize);addEventListener('visibilitychange',()=>{if(document.hidden)save();else S.last=Date.now()});addEventListener('pagehide',save);
+resize();render(true);requestAnimationFrame(frame);
+// ---------- dev tools ----------
+DEV.add('+1 hour of gems',()=>earn(Math.max(1000,gpsBase()*3600)));
+DEV.add('+1 billion gems',()=>earn(1e9));
+DEV.add('Golden geode now',()=>{geodeT=0});
+DEV.add('Reset my mine',()=>{if(confirm('Delete this mine and start over?')){S=fresh();save();render(true)}});
+window.__idle={get S(){return S},set S(v){S=v},earn,tap,buyGen,buyUpg,catchGeode,spawnGeode(x,y){geode={x:x*W,y:y*H,t:0,life:9}},render,UPG,GEN,rock,get W(){return W},get H(){return H}};
+</script>
+</body>
+</html>

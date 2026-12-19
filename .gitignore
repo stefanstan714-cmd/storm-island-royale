@@ -1,0 +1,10 @@
+# Never leaves your machine — admin list and live player data
+config.json
+data/
+
+# Local junk
+node_modules/
+*.zip
+*.log
+.DS_Store
+npm-debug.log*
