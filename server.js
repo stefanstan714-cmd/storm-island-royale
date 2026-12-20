@@ -64,7 +64,7 @@ function api(req,res,u){
   send(r.err?(u==='/api/me'||u==='/api/save'?401:400):200,r)})}
 const escH=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function serveHub(res,title,desc){fs.readFile(HUB_PAGE,(err,data)=>{if(err){res.writeHead(500);return res.end('hub.html missing')}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
- res.end(withParty(data.toString('utf8')).replace(/%%SITE%%/g,escH(SITE_NAME)).replace('%%TITLE%%',escH(title)).replace(/%%DESC%%/g,escH(desc)).replace('<!--ADS_HEAD-->',ADS_HEAD))})}
+ res.end(withParty(data.toString('utf8')).replace(/%%SITE%%/g,escH(SITE_NAME)).replace(/%%TITLE%%/g,escH(title)).replace(/%%DESC%%/g,escH(desc)).replace('<!--ADS_HEAD-->',ADS_HEAD))})}
 const SITE_OWNER=process.env.SITE_OWNER||CFG.siteOwner||'the Storm Island Royale team',SITE_EMAIL=process.env.SITE_EMAIL||CFG.siteEmail||'(add your email in config.json)';
 const MAX_PLAYERS=16,MODES=['solo','duos','squads'],TSZ={solo:1,duos:2,squads:4},COUNTDOWN=15;
 const VARS=['royale','box','ctf','siege','hide','creative'],varOf=v=>VARS.includes(v)?v:'royale';
