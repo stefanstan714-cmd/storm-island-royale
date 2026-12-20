@@ -763,3 +763,25 @@ SPEND IT + HARD CHOICES — 58 GAMES (2026-12-18)
     /^[a-z0-9_-]+$/ so a crafted id cannot create junk keys.
   * Scoring rewards the unpopular side: the further below 50% your pick, the
     more it is worth.
+
+ZOOM OUT — 59 GAMES (2026-12-20)
+- 🆕 Zoom Out (zoomout.html): one continuous zoom from a proton (10^-15 m) to
+  the observable universe (10^27 m), 42 objects, each drawn procedurally at
+  its true size relative to every other. Click each to read about it.
+- Bugs found and fixed while building it, all worth remembering:
+  * dk(colour, factor) brightened past 255, giving a THREE-digit hex channel
+    and a malformed colour string. addColorStop threw on it, and the render
+    loop's try/catch swallowed the throw — so the cat drew its tail and legs
+    and then silently stopped halfway. dk() now clamps 0-255, and a failed
+    draw logs the object name once instead of vanishing. If a shape is half
+    drawn and there is no error, look for a swallowed throw.
+  * Anything much larger than the viewport degenerated into flat colour: the
+    DNA helix at 2.5x screen width rendered its rungs as grey slabs, and the
+    car's dark cabin filled the screen as a black mass behind the human.
+    Objects are now culled past 1.75x and faded from 1.12x.
+  * Every stroke width goes through LW(), capped at 13px — an unclamped
+    r*0.05 becomes a 70px bar once r is in the thousands.
+  * Unit names carry an explicit plural, because appending 's' to
+    "thousand light years" produced "thousand light yearss".
+  * Offsets that spread objects apart pushed a screen-filling object off the
+    edge; offs() now clamps the offset to zero as the object grows.

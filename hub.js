@@ -58,6 +58,12 @@ const GAMES=[{
  desc:'A tram, a lever, and a man in a helmet. Ten million pounds that costs a stranger the same. The date of your own death, or everyone else\u2019s. Twenty dilemmas, two options each, and no right answer to any of them. The moment you pick, the bars fill in with how everyone else who has played voted \u2014 these are real counts kept on the server, not invented numbers, so they shift as more people play. Landing on the unpopular side is worth more, because somebody has to be the person who chose it. At the end you get your answers back with how alone you were on each one.',
  controls:[['Click','Choose a side']],
  players:'1 player, counted against everyone',added:'2026-12-18'},{
+ id:'zoomout',title:'Zoom Out',play:'/play/zoomout',file:'zoomout.html',thumb:'/thumbs/zoomout.jpg',scores:true,max:200000,modes:[['solo','Solo']],
+ tags:['Casual','Brain','Idle & Chill'],
+ short:'Scroll from a proton to the edge of the universe. Forty two orders of magnitude, one continuous zoom.',
+ desc:'Start at a single proton, a femtometre across, and scroll outward. Atoms, then DNA, then a bacterium, a human, a whale, a mountain, the Earth, the Sun, the solar system, the Milky Way, and eventually the whole observable universe at ninety three billion light years. Nothing is a photograph \u2014 every one of the 42 objects is drawn as you reach it, at its true size relative to everything else, so the gaps between them are real. Click each one as you pass to read what it is and find all 42. The scale readout at the bottom tells you exactly where you are the entire way down.',
+ controls:[['Scroll / drag','Zoom in and out'],['Pinch','Zoom on a phone'],['Click','Read about a thing'],['\u2191 \u2193','Zoom with the keyboard']],
+ players:'1 player',added:'2026-12-20'},{
  id:'impossibleform',title:'Impossible Form',play:'/play/impossibleform',file:'impossibleform.html',thumb:'/thumbs/impossibleform.jpg',scores:true,max:200000,modes:[['solo','Solo']],
  tags:['Puzzle','Word','Casual','Brain'],
  short:'A text box with one rule. Satisfy it and another appears. Then another.',
